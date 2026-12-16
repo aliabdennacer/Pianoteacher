@@ -1,8 +1,8 @@
 /* Screens: today, course, songs, drills, progress, settings. */
 const ic = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-var I = { pause: ic('<path d="M8 5v14M16 5v14" stroke-width="4"/>'), play: ic('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'), back: ic('<path d="M15 5l-7 7 7 7"/>'), loop: ic('<path d="M4 12V9a3 3 0 013-3h12m-3-3l3 3-3 3M20 12v3a3 3 0 01-3 3H5m3 3l-3-3 3-3"/>'), click: ic('<path d="M8 3h8l3 18H5zM12 16l6-10M7 16h10"/>'), ear: ic('<path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6M19.500 6.500a8 8 0 010 11"/>'), again: ic('<path d="M5 12a7 7 0 107-7H7m3-3L7 5l3 3"/>'),
+var I = { sheet: ic('<path d="M3 6h18M3 11h18M3 16h18"/><ellipse cx="9" cy="16" rx="3" ry="2.200" fill="currentColor"/><path d="M12 16V5"/>'), notes: ic('<path d="M3 5h18M3 10h18M3 15h18M3 20h18" stroke-width="1.500"/><ellipse cx="11" cy="15" rx="3.200" ry="2.400" fill="currentColor"/><path d="M14 15V4"/>'), pause: ic('<path d="M8 5v14M16 5v14" stroke-width="4"/>'), play: ic('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'), back: ic('<path d="M15 5l-7 7 7 7"/>'), loop: ic('<path d="M4 12V9a3 3 0 013-3h12m-3-3l3 3-3 3M20 12v3a3 3 0 01-3 3H5m3 3l-3-3 3-3"/>'), click: ic('<path d="M8 3h8l3 18H5zM12 16l6-10M7 16h10"/>'), ear: ic('<path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6M19.500 6.500a8 8 0 010 11"/>'), again: ic('<path d="M5 12a7 7 0 107-7H7m3-3L7 5l3 3"/>'),
   today: ic('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'), path: ic('<path d="M5 20h5a3 3 0 000-6h-1a3 3 0 010-6h9M16 5l3 3-3 3"/>'), songs: ic('<path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/>'), drills: ic('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'), progress: ic('<path d="M5 20V11M12 20V4M19 20v-6"/>'), settings: ic('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>') };
-const NAV = [['today', 'Today'], ['path', 'Course'], ['songs', 'Songs'], ['drills', 'Drills'], ['progress', 'Progress'], ['settings', 'Settings']];
+const NAV = [['today', 'Today'], ['path', 'Course'], ['songs', 'Songs'], ['notes', 'Notes'], ['drills', 'Drills'], ['progress', 'Progress'], ['settings', 'Settings']];
 const ALL = STAGES.flatMap(s => s.lessons.map(l => Object.assign(l, { stage: s.n })));
 const lessonDone = l => l.piece ? pieceDone(PIECES[l.piece]) || !!S.lessons[l.id] : !!S.lessons[l.id];
 const nextLesson = () => ALL.find(l => !lessonDone(l));
@@ -11,7 +11,7 @@ const starRow = n => `<span class="stars" aria-label="${n} of 3 stars">${'★'.r
 let view = 'today', stopLive = null, D0 = null;
 function go(v, arg) {
   const fresh = v !== view || !$('nav');
-  closePlayer(); endDrill(); if (stopLive) { stopLive(); stopLive = null; } hush();
+  closePlayer(); closeReplay(); endDrill(); endChapter(); if (stopLive) { stopLive(); stopLive = null; } hush();
   if (v === 'lesson') return openLesson(ALL.find(l => l.id === arg), 0); view = v;
   $('#app').className = ''; $('#app').innerHTML = `<nav>${NAV.map(([k, t]) => `<button data-v="${k}" class="${k === v ? 'on' : ''}">${I[k]}${t}</button>`).join('')}<div class="midi ${pianoName ? 'on' : ''}"><i></i><span>${pianoName ? 'Piano on' : 'No piano'}</span></div></nav><main class="${fresh ? 'enter' : ''}">${V[v]()}</main>`; if (fresh) $$('.figs .num').forEach(e => countUp(e)); $$('.seg').forEach(slide);
   $$('nav button').forEach(b => b.onclick = () => go(b.dataset.v)); (AFTER[v] || (() => { }))();
@@ -24,15 +24,17 @@ document.addEventListener('piano', () => { const m = $('nav .midi'); if (m) { m.
 /* ---------- Today's plan ---------- */
 function plan() {
   const k = dayKey(); if (S.plan.day === k) return S.plan.items;
-  const learned = Object.values(PIECES).filter(p => pieceDone(p)), scale = learned.filter(p => p.scale || p.kind === 'exercise').pop();
+  const learned = Object.values(PIECES).filter(p => !p.sight && pieceDone(p)), scale = learned.filter(p => p.scale || p.kind === 'exercise').pop();
   const due = Object.entries(S.review).filter(([id, r]) => PIECES[id] && r.due <= k && (!scale || id !== scale.id)).sort((a, b) => a[1].due < b[1].due ? -1 : 1)[0], l = nextLesson(), items = [];
   if (scale) items.push({ k: 'Warm up', t: scale.title, d: 'Loose hands, even sound', piece: scale.id });
   if (l) items.push({ k: scale ? 'New' : 'Lesson', t: l.title, d: l.drill ? 'Reading and recognising' : 'Today\'s lesson', lesson: l.id, piece: l.piece });
   if (due) items.push({ k: 'Remember', t: PIECES[due[0]].title, d: 'Due for a refresh', piece: due[0] });
-  items.push(S.lessons.l7 ? { k: 'Read', t: 'Two minutes of note reading', d: 'A little every day beats an hour a week', drill: 'read', set: S.lessons.l12 ? 'both5' : 'treble5' } : { k: 'Listen', t: 'Copy what you hear', d: 'Train your ear with three notes', drill: 'echo', set: 'easy' });
+  const rc = nextChapter(), sl = SIGHT.find(x => !(S.sight[x.n] && S.sight[x.n].b >= PASS)) || SIGHT[4];
+  items.push(rc ? { k: 'Read', t: rc.title, d: 'Next chapter in Notes', chap: rc.id } : { k: 'Read', t: 'A tune you have never seen', d: sl.title, sight: sl.n });
+  if (learned.length > 1) items.push({ k: 'Listen', t: 'Copy what you hear', d: 'Train your ear with three notes', drill: 'echo', set: 'easy' });
   S.plan = { day: k, items }; return items;
 }
-function markPlan(id) { plan().forEach(i => { if (i.piece === id || i.drill === id || i.lesson === id) i.done = 1; }); save(); }
+function markPlan(id) { plan().forEach(i => { if (i.piece === id || i.drill === id || i.lesson === id || i.chap === id || (i.sight && 'sight' + i.sight === id)) i.done = 1; }); save(); }
 
 const V = {
   today() {
@@ -58,8 +60,8 @@ const V = {
       ${l.length ? `<div class="songs">${l.map(p => `<button class="song" data-piece="${esc(p.id)}"><canvas data-roll="${esc(p.id)}"></canvas><div><b>${esc(p.title)}</b><small>${esc(p.by || 'Exercise')}</small><span class="head"><small>${p.level ? 'Level ' + p.level : p.bpm + ' bpm'}</small>${starRow(stars(p.id))}</span></div></button>`).join('')}</div>` : `<p class="mute" style="max-width:60ch">Any song you find as a piano MIDI file (.mid) can become a lesson here. Copy it to the tablet, tap "Add a MIDI file", and you can slow it down, loop it and practise each hand.</p>`}</div>`;
   },
   drills() {
-    const x = [['read', 'treble5', 'Read: right hand, five notes'], ['read', 'bass5', 'Read: left hand, five notes'], ['read', 'both5', 'Read: both clefs, five notes each'], ['read', 'treble', 'Read: the whole treble staff'], ['read', 'bass', 'Read: the whole bass staff'], ['chord', 'basic', 'Chords: C, F, G and the minors'], ['chord', 'more', 'Chords: with black keys'], ['echo', 'easy', 'Ear: copy three notes'], ['echo', 'hard', 'Ear: copy five notes']];
-    return `<div class="page"><div><h1>Drills</h1><p class="mute">Twenty questions each, about two minutes. Notes you find hard come back more often.</p></div><div class="lessons">${x.map(([d, s, t]) => { const r = S.drills[d + s]; return `<button class="lesson" data-drill="${d}" data-set="${s}"><span class="dot">${r ? r.b : '·'}</span><span><b>${t}</b><small>${r ? `Best ${r.b} of 20${r.ms && d !== 'echo' ? `, ${(r.ms / 1000).toFixed(1)} s per answer` : ''}` : 'Not tried yet'}</small></span></button>`; }).join('')}</div></div>`;
+    const x = [['chord', 'basic', 'Chords: C, F, G and the minors'], ['chord', 'more', 'Chords: with black keys'], ['echo', 'easy', 'Ear: copy three notes'], ['echo', 'hard', 'Ear: copy five notes']];
+    return `<div class="page"><div><h1>Drills</h1><p class="mute">Chords and ear training, twenty questions each. Note reading has its own place under Notes.</p></div><div class="lessons">${x.map(([d, s, t]) => { const r = S.drills[d + s]; return `<button class="lesson" data-drill="${d}" data-set="${s}"><span class="dot">${r ? r.b : '·'}</span><span><b>${t}</b><small>${r ? `Best ${r.b} of 20${r.ms && d !== 'echo' ? `, ${(r.ms / 1000).toFixed(1)} s per answer` : ''}` : 'Not tried yet'}</small></span></button>`; }).join('')}</div></div>`;
   },
   progress() {
     const tot = Object.values(S.days).reduce((a, d) => a + d.ms, 0) / 60000, ds = [...Array(28)].map((_, i) => dayAdd(i - 27)), mx = Math.max(S.set.goal, ...ds.map(mins)), done = ALL.filter(lessonDone).length, pc = Object.values(PIECES).filter(p => p.kind === 'song' && pieceDone(p)).length;
@@ -68,7 +70,7 @@ const V = {
     return `<div class="page"><h1>Progress</h1><div class="figs"><div><span class="num">${tot >= 120 ? (tot / 60).toFixed(1) : Math.round(tot)}</span>${tot >= 120 ? 'hours' : 'minutes'} played</div><div><span class="num">${streak()}</span>day streak</div><div><span class="num">${done}<small style="font-size:20px"> of 40</small></span>lessons done</div><div><span class="num">${pc}</span>songs learned</div><div><span class="num">${a1 == null ? '–' : a1 + '%'}</span>recent accuracy${a0 != null ? `, ${a0}% at the start` : ''}</div></div>
       <section><h2 style="margin-bottom:12px">Minutes a day, last four weeks</h2><div class="days" role="img" aria-label="Minutes practised per day">${ds.map(k => `<i class="${mins(k) ? '' : 'z'}" style="height:${100 * mins(k) / mx}%"></i>`).join('')}</div><div class="head"><small>${new Date(ds[0] + 'T12:00').toLocaleDateString('en', { day: 'numeric', month: 'short' })}</small><small>Today, ${mins(dayKey())} min</small></div></section>
       <section><h2 style="margin-bottom:6px">Which keys you know</h2><p class="mute" style="margin-bottom:12px">${weak.length ? `Hardest for you: ${weak.map(([m, e]) => `${nameOf(m)}${Math.floor(m / 12) - 1} (${Math.round(e * 100)}% wrong)`).join(', ')}. Green keys are reliable, red ones need work.` : 'Keys turn green as you hit them reliably and red where you often miss.'}</p><canvas class="heat" id="heat"></canvas></section>
-      <div class="split"><section><h2 style="margin-bottom:12px">Recent practice</h2>${rs.length ? `<div class="log">${rs.slice(-8).reverse().map(r => `<span>${esc(PIECES[r.p].title)}<small style="display:block">${{ R: 'Right hand', L: 'Left hand', RL: 'Both hands' }[r.h]}, ${r.m === 'wait' ? 'own pace' : 'in time'}${r.lp ? ', some bars' : ''}</small></span><b>${r.sc}%</b><small>${new Date(r.at).toLocaleDateString('en', { day: 'numeric', month: 'short' })}</small>`).join('')}</div>` : '<p class="mute">Your practice log starts with your first run.</p>'}</section>
+      <div class="split"><section><h2 style="margin-bottom:12px">Recent practice</h2>${rs.length ? `<div class="log">${rs.slice(-8).reverse().map(r => `<span>${esc(PIECES[r.p].title)}<small style="display:block">${{ R: 'Right hand', L: 'Left hand', RL: 'Both hands' }[r.h]}, ${r.m === 'wait' ? 'own pace' : 'in time'}${r.tr ? `, speed training to ${Math.round(r.sp * 100)}%` : r.lp ? ', some bars' : ''}</small></span><b>${r.sc}%</b><small>${new Date(r.at).toLocaleDateString('en', { day: 'numeric', month: 'short' })}</small>`).join('')}</div>` : '<p class="mute">Your practice log starts with your first run.</p>'}</section>
       <section><h2 style="margin-bottom:12px">Your hands</h2>${['R', 'L'].map(k => `<p style="margin-top:10px">${k === 'R' ? 'Right' : 'Left'} hand <b style="float:right">${h(k) == null ? 'No notes yet' : h(k) + '% correct'}</b></p><div class="bar" style="margin-top:4px"><i style="width:${h(k) || 0}%;background:${HC[k]}"></i></div>`).join('')}</section></div></div>`;
   },
   settings() {
@@ -83,7 +85,7 @@ const V = {
   }
 };
 const AFTER = {
-  today() { stopLive = liveKeys($('#live'), 36, 96, null, !AFTER.waved); AFTER.waved = 1; if ($('main.enter')) countUp($('.ring .num')); if ($('#cont')) $('#cont').onclick = () => openLesson(nextLesson()); $$('[data-v2]').forEach(b => b.onclick = () => go(b.dataset.v2)); scanBtn(); $$('.plan button').forEach(b => b.onclick = () => { const i = plan()[b.dataset.n]; i.lesson ? openLesson(ALL.find(l => l.id === i.lesson)) : i.piece ? openPlayer(i.piece, { from: 'today' }) : openDrill(i.drill, i.set, 'today'); }); },
+  today() { stopLive = liveKeys($('#live'), 36, 96, null, !AFTER.waved); AFTER.waved = 1; if ($('main.enter')) countUp($('.ring .num')); if ($('#cont')) $('#cont').onclick = () => openLesson(nextLesson()); $$('[data-v2]').forEach(b => b.onclick = () => go(b.dataset.v2)); scanBtn(); $$('.plan button').forEach(b => b.onclick = () => { const i = plan()[b.dataset.n]; i.lesson ? openLesson(ALL.find(l => l.id === i.lesson)) : i.chap ? openChapter(i.chap, 'today') : i.sight ? newSight(i.sight, 'today') : i.piece ? openPlayer(i.piece, { from: 'today' }) : openDrill(i.drill, i.set, 'today'); }); },
   songs() {
     $$('[data-f]').forEach(b => b.onclick = () => { V.f = b.dataset.f; go('songs'); });
     $$('[data-roll]').forEach(cv => { const { c, w, h } = fit(cv), b = buildPiece(PIECES[cv.dataset.roll]), ns = b.notes.filter(n => n.t < 32), lo = Math.min(...ns.map(n => n.midi)) - 2, hi = Math.max(...ns.map(n => n.midi)) + 2, e = Math.max(...ns.map(n => n.t + n.dur)); for (const n of ns) { c.fillStyle = HC[n.hand]; c.beginPath(); c.roundRect(8 + n.t / e * (w - 16), 6 + (h - 16) * (1 - (n.midi - lo) / (hi - lo)), Math.max(3, n.dur / e * (w - 16) - 2), 5, 2); c.fill(); } });
@@ -152,8 +154,7 @@ function drillEnd() {
 }
 
 /* ---------- Called by Android ---------- */
-window.appBack = () => { if (P) { if (P.run && !P.run.paused) pause(); else if (P.run) intro(); else leave(); return true; } if (D0) { go(D0.from); return true; } if (view !== 'today' || !$('nav')) { go(view === 'lesson' ? 'path' : $('nav') ? 'today' : view); return true; } return false; };
-window.appPause = () => { if (P && P.run) pause(); hush(); saveNow(); };
+window.appBack = () => { if (P) { if (P.run && !P.run.paused) pause(); else if (P.run) intro(); else leave(); return true; } if (X) { const b = X.back; closeReplay(); b(); return true; } if (C0) { go(C0.from); return true; } if (D0) { go(D0.from); return true; } if (view !== 'today' || !$('nav')) { go(view === 'lesson' ? 'path' : view === 'result' ? 'songs' : $('nav') || !V[view] ? 'today' : view); return true; } return false; };
+window.appPause = () => { if (P && P.run) pause(); if (X && X.play) $('#pp').click(); hush(); saveNow(); };
 window.appSaved = ok => toast(ok ? 'Backup saved.' : 'The backup was not saved.');
 addEventListener('resize', () => { if (view === 'progress' && $('#heat')) AFTER.progress(); });
-(document.fonts ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 800))]) : Promise.resolve()).then(() => { applyMotion(); still.addEventListener('change', applyMotion); go('today'); });

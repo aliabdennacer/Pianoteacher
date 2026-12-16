@@ -12,6 +12,18 @@ An Android app that teaches piano from the first note. It reads a USB piano (mad
 
 (Sample progress shown.)
 
+## Learning to read
+
+![Notes](docs/notes.png)
+
+The Notes section shows every note on the staff above its own key, and lights up as you play. Below it are 13 short chapters (names, treble and bass clef, note lengths, rhythm, legato and staccato, sharps and flats, ledger lines) and five levels of sight reading with a new tune every time.
+
+## Hearing yourself and building speed
+
+![Replay](docs/replay.png)
+
+After a run, "Hear your run" plays back what you did next to the correct version and your first attempt. Speed training repeats some bars and goes 5% faster after every clean pass.
+
 ## Pausing
 
 Tap the pause button, tap the falling notes, or press the lowest key on the piano. The same key continues. In time mode you get a count-in first, and the app pauses by itself when you stop playing. Animations, star sounds and automatic pausing can be switched off in Settings.
@@ -24,6 +36,6 @@ Use a USB **data** cable from the piano's micro-USB port to the tablet. If the c
 
 - `app/src/main/java`: the Android part. `MidiLink` talks to the piano through Android's own MIDI service.
 - `app/src/main/assets/www`: the screens, songs and lessons, stored inside the app. `music.js` holds the music in a short text notation.
-- `tools/check.js`: checks every bar, key and lesson before each build.
+- `tools/check.js`: checks every bar, key, lesson and reading chapter before each build.
 
 Sheet music is drawn with [VexFlow](https://vexflow.com) (MIT). Fonts are Figtree and Gabarito (OFL). The classical and traditional tunes are in the public domain; some are simplified.

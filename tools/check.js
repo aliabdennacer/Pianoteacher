@@ -14,5 +14,10 @@ const trk = b => [0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, b.length, ...b];
 const mid = Uint8Array.from([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, 2, 0, 96, ...trk([0, 0xff, 0x51, 3, 7, 0xa1, 0x20, 0, 0x90, 72, 80, 96, 72, 0, 0, 74, 80, 96, 74, 0, 0, 0xff, 0x2f, 0]), ...trk([0, 0x90, 48, 80, 0x81, 0x40, 0x80, 48, 0, 0, 0xff, 0x2f, 0])]);
 const m = parseMidi(mid.buffer, 'Test_song.mid');
 assert.deepStrictEqual(m.raw, [[0, 2, 48, 'L'], [0, 1, 72, 'R'], [1, 1, 74, 'R']]); assert.strictEqual(m.bpm, 120); assert.strictEqual(m.title, 'Test song');
+// The reading course and the sight-reading generator.
+const { CHAPTERS, makeSight } = require('../app/src/main/assets/www/reading.js');
+for (const c of CHAPTERS) { assert.strictEqual(c.steps[c.steps.length - 1].s, 'check', c.id); for (const x of c.steps) { for (const q of x.pat ? [x.pat] : x.pats || []) assert.strictEqual(q.reduce((a, b) => a + Math.abs(b), 0), 4, c.id + ' rhythm'); for (const m of x.pool || []) assert(m >= 36 && m <= 96); } }
+for (let n = 1; n <= 5; n++) for (let i = 0; i < 400; i++) { const q = makeSight(n), b = buildPiece(q); for (const x of b.notes) assert(x.midi >= 36 && x.midi <= 96); for (const h of b.hands) { const v = b.notes.filter(x => x.hand === h).map(x => x.midi); assert(new Set(v).size > 1, q.id + ' is one note'); } }
+console.log(CHAPTERS.length + ' reading chapters and 2000 sight-reading tunes checked');
 console.log(Object.keys(PIECES).length + ' pieces and ' + ids.size + ' lessons checked, ' + bad + ' problems');
 process.exit(bad ? 1 : 0);
