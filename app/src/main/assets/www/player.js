@@ -3,7 +3,7 @@ const VF = window.Vex ? Vex.Flow : null;
 const STEP = { wait: 'It waits for you' };
 function ladder(p) {
   if (p.ladder) return p.ladder;
-  const h = buildPiece(p).hands;
+  const h = p.hs ? [...p.hs] : buildPiece(p).hands;
   if (p.raw || h.length === 2) { const l = h.length === 2 ? [{ h: 'R', m: 'wait', s: .6, t: 'Right hand, at your own pace' }, { h: 'L', m: 'wait', s: .6, t: 'Left hand, at your own pace' }, { h: 'RL', m: 'wait', s: .6, t: 'Both hands, at your own pace' }] : [{ h: h[0], m: 'wait', s: .6, t: 'At your own pace' }]; return l.concat([{ h: h.join(''), m: 'tempo', s: .6, t: 'In time, slow' }, { h: h.join(''), m: 'tempo', s: 1, t: 'In time, full speed' }]); }
   return [{ h: h[0], m: 'wait', s: .7, t: 'At your own pace' }, { h: h[0], m: 'tempo', s: .7, t: 'In time, slow' }, { h: h[0], m: 'tempo', s: 1, t: 'In time, full speed' }];
 }
@@ -67,6 +67,7 @@ const rel = (got, want) => { const d = want - got, a = Math.abs(d); if (a === 12
 
 /* ---------- Sheet music ---------- */
 function engrave(el, p) {
+  if (p.sc) return scoreSheet(el, p);
   const b = buildPiece(p); if (!VF || !b.sheet) return null;
   el.innerHTML = ''; const R = new VF.Renderer(el, VF.Renderer.Backends.SVG), hs = ['R', 'L'].filter(h => b.sheet[h]), two = hs.length === 2;
   const DU = { 4: 'w', 3: 'hd', 2: 'h', 1.5: 'qd', 1: 'q', .75: '8d', .5: '8', .25: '16' }, H = two ? 236 : 130; R.resize(10, H); const ctx = R.getContext();
@@ -100,8 +101,8 @@ function engrave(el, p) {
 /* ---------- The screen ---------- */
 let P = null;
 function openPlayer(id, opt = {}) {
-  closePlayer(); const p = PIECES[id], b = buildPiece(p), L = ladder(p), si = opt.step ?? nextStep(p);
-  P = { p, b, L, si, loop: opt.loop || null, speed: opt.speed || L[si].s, hands: opt.hands || L[si].h, mode: opt.mode || L[si].m, from: opt.from || 'songs', lesson: opt.lesson, only: opt.only ?? false, train: opt.train ? { goal: opt.goal || 1, n: 0, low: 0, best: 0 } : null, run: null, flash: {}, alive: true };
+  closePlayer(); const p = PIECES[id]; if (!p) return go('songs'); if (p.sc && !p.raw) return loadScore(p, () => openPlayer(id, opt)); const b = buildPiece(p), L = ladder(p), si = opt.step ?? nextStep(p);
+  P = { p, b, L, si, loop: opt.loop || null, speed: opt.speed || L[si].s, hands: opt.hands || L[si].h, mode: opt.mode || L[si].m, from: opt.from || 'songs', lesson: opt.lesson, part: opt.part ?? null, only: opt.only ?? false, train: opt.train ? { goal: opt.goal || 1, n: 0, low: 0, best: 0 } : null, run: null, flash: {}, alive: true };
   $('#app').className = 'full';
   $('#app').innerHTML = `<div class="play ${P.only ? 'only' : ''}"><header>
     <button class="ib" id="bk" aria-label="Back">${I.back}</button><h2>${esc(p.title)}<small>${esc(p.by || 'Exercise')}</small></h2>
@@ -112,9 +113,9 @@ function openPlayer(id, opt = {}) {
     <button class="ib" id="ls" aria-label="Listen">${I.ear}</button><button class="ib" id="rs" aria-label="Start again">${I.again}</button><button class="ib go" id="pz" aria-label="Pause">${I.pause}</button></header><i class="prog"></i><div class="trn"></div>
     ${b.sheet && (S.set.sheet || P.only) ? '<div class="sheet"><div class="in"></div></div>' : ''}
     <canvas class="main"></canvas><div class="say"></div><div id="ov"></div></div>`;
-  P.cv = $('canvas.main'); P.sheet = $('.sheet .in') ? engrave($('.sheet .in'), p) : null;
+  P.cv = $('canvas.main'); P.paper = $('.sheet'); P.sheet = $('.sheet .in') ? engrave($('.sheet .in'), p) : null;
   $('#pz').onclick = () => pause(); P.cv.addEventListener('pointerdown', e => { if (P && e.clientY - P.cv.getBoundingClientRect().top < P.ky) pause(); });
-  $('#bk').onclick = () => leave(); $('#rs').onclick = () => begin(); if ($('#on')) $('#on').onclick = () => openPlayer(id, { step: P.si, speed: P.speed, hands: P.hands, mode: P.mode, loop: P.loop, from: P.from, lesson: P.lesson, only: !P.only, train: !!P.train, go: !!P.run && !P.run.demo }); $('#ls').onclick = () => P.run && P.run.demo ? intro() : begin(true); $('#lp').onclick = pickLoop;
+  $('#bk').onclick = () => leave(); $('#rs').onclick = () => begin(); if ($('#on')) $('#on').onclick = () => openPlayer(id, { step: P.si, speed: P.speed, hands: P.hands, mode: P.mode, loop: P.loop, part: P.part, from: P.from, lesson: P.lesson, only: !P.only, train: !!P.train, go: !!P.run && !P.run.demo }); $('#ls').onclick = () => P.run && P.run.demo ? intro() : begin(true); $('#lp').onclick = pickLoop;
   $('#ck').onclick = () => { S.set.click = !S.set.click; save(); chrome(); };
   $$('#hs button').forEach(x => x.onclick = () => { P.hands = x.dataset.h; begin(); }); $$('#ms button').forEach(x => x.onclick = () => { P.mode = x.dataset.m; begin(); });
   const spd = d => { P.speed = clamp(Math.round((P.speed + d) * 20) / 20, .3, 1.5); begin(); }; $('#sl').onclick = () => spd(-.1); $('#fa').onclick = () => spd(.1);
@@ -132,7 +133,7 @@ const LOWEST = 36; // the far-left key of a 61-key piano doubles as a pause butt
 function pause(why) {
   const r = P && P.run; if (!r || r.paused || r.end) return; const now = performance.now();
   for (const m in r.open) recKey(false, +m, 0, now); r.paused = now; r.auto.forEach(a => { if (a.on) { a.on = false; a.done = true; soundOff(a.n.midi); } }); hush(); $('.say').className = 'say';
-  const b = P.b, bar = clamp(Math.floor(Math.max(r.t, r.t0) / b.barLen + 1e-6), 0, b.bars - 1), pct = clamp((r.t - r.t0) / (r.t1 - r.t0), 0, 1), low = !b.notes.some(n => n.midi === LOWEST), tempo = r.g && r.g.mode === 'tempo';
+  const b = P.b, bar = clamp(P.p.bt ? barIn(P.p.bt, Math.max(r.t, r.t0)) : Math.floor(Math.max(r.t, r.t0) / b.barLen + 1e-6), 0, b.bars - 1), pct = clamp((r.t - r.t0) / (r.t1 - r.t0), 0, 1), low = !b.notes.some(n => n.midi === LOWEST), tempo = r.g && r.g.mode === 'tempo';
   $('#ov').innerHTML = `<div class="start"><div class="pz"><div class="pzi">${I.pause}</div><h2 style="font-size:34px">Paused</h2><p class="mute">${why ? esc(why) + ' ' : ''}Bar ${bar + 1} of ${b.bars}.${tempo ? ' You get a count-in before the music continues.' : ''}${low ? ' The lowest key on your piano continues too.' : ''}</p>
     <div class="bar" style="margin:0"><i style="width:${pct * 100}%"></i></div>
     <button class="btn big" id="go">${I.play}Continue</button><div class="acts"><button class="btn line" id="pa">Start again</button>${r.demo ? '' : '<button class="btn line" id="ps">Start again, slower</button>'}<button class="btn line" id="pl">Other steps</button><button class="btn line" id="px">Leave</button></div></div></div>`;
@@ -149,12 +150,12 @@ const togglePause = () => P && P.run && (P.run.paused ? resume() : pause());
 addEventListener('keydown', e => { if (e.code === 'Space' && P && P.run) { e.preventDefault(); togglePause(); } });
 
 function intro() {
-  stopRun(); if (P.train) { logTraining(); P.train = null; P.loop = null; const s = P.L[P.si]; Object.assign(P, { hands: s.h, mode: s.m, speed: s.s }); } const bs = best(P.p.id); chrome();
-  $('#ov').innerHTML = `<div class="start"><div><h2 style="font-size:30px">${esc(P.p.title)}</h2><p class="mute">Work down the list. ${PASS}% or more ticks a step off.</p>
-    <div class="steps">${P.L.map((s, i) => `<button data-i="${i}" class="${i === P.si ? 'on' : ''}"><b>${s.t}</b>${bs[i] != null ? `<span class="${bs[i] >= PASS ? 'ok' : 'mute'}">${bs[i] >= PASS ? '✓ ' : ''}${bs[i]}%</span>` : ''}</button>`).join('')}</div>
+  stopRun(); if (P.train) { logTraining(); P.train = null; P.loop = P.part != null ? partsOf(P.p)[P.part] : null; const s = P.L[P.si]; Object.assign(P, { hands: s.h, mode: s.m, speed: s.s }); } const bs = P.part != null ? P.L.map((_, i) => i < partDone(P.p, P.loop[0]) ? 100 : null) : best(P.p.id); chrome();
+  $('#ov').innerHTML = `<div class="start"><div><h2 style="font-size:30px">${esc(P.p.title)}</h2><p class="mute">Work down the list. ${PASS}% or more ticks a step off.${partsOf(P.p).length ? ' This one is long, so learn it part by part.' : ''}</p>${partChips()}
+    <div class="steps">${P.L.map((s, i) => `<button data-i="${i}" class="${i === P.si ? 'on' : ''}"><b>${s.t}</b>${bs[i] != null ? `<span class="${bs[i] >= PASS ? 'ok' : 'mute'}">${bs[i] >= PASS ? '✓ ' : ''}${P.part != null ? 'Done' : bs[i] + '%'}</span>` : ''}</button>`).join('')}</div>
     <div class="acts"><button class="btn big" id="st">Start</button><button class="btn big line" id="li">Listen first</button>${P.p.sight ? '' : '<button class="btn big line" id="tr">Speed training</button>'}</div>${S.recs[P.p.id] ? '<button class="btn line" id="lr">Hear your last run</button>' : ''}</div></div>`;
-  if ($('#tr')) $('#tr').onclick = () => pickLoop(); if ($('#lr')) $('#lr').onclick = () => { const id = P.p.id, o = { from: P.from, lesson: P.lesson, only: P.only }; openReplay(id, S.recs[id].last, () => openPlayer(id, o)); };
-  $$('.steps button').forEach(x => x.onclick = () => { P.si = +x.dataset.i; const s = P.L[P.si]; Object.assign(P, { hands: s.h, mode: s.m, speed: s.s, loop: null }); intro(); });
+  if ($('#tr')) $('#tr').onclick = () => pickLoop(); if ($('#lr')) $('#lr').onclick = () => { const id = P.p.id, o = { from: P.from, part: P.part, loop: P.loop, lesson: P.lesson, only: P.only }; openReplay(id, S.recs[id].last, () => openPlayer(id, o)); };
+  $$('.steps button').forEach(x => x.onclick = () => { P.si = +x.dataset.i; const s = P.L[P.si]; Object.assign(P, { hands: s.h, mode: s.m, speed: s.s }); if (P.part == null) P.loop = null; intro(); }); wireParts();
   $('#st').onclick = () => begin(); $('#li').onclick = () => begin(true);
 }
 function pickLoop() {
@@ -163,12 +164,12 @@ function pickLoop() {
     ${[['From bar', a, 'a'], ['To bar', z, 'z']].map(([t, v, k]) => `<div class="row"><span>${t}</span><div class="seg"><button data-k="${k}" data-d="-1" aria-label="Less">−</button><span class="spd" style="color:var(--ink)">${v + 1}</span><button data-k="${k}" data-d="1" aria-label="More">+</button></div></div>`).join('')}
     <div class="acts"><button class="btn big" id="lt">Speed training</button><button class="btn big line" id="lo">Just repeat</button><button class="btn big line" id="al">Whole piece</button></div></div></div>`;
     $$('#ov .seg button').forEach(x => x.onclick = () => { const v = +x.dataset.d; if (x.dataset.k === 'a') { a = clamp(a + v, 0, n - 1); z = Math.max(a, z); } else { z = clamp(z + v, 0, n - 1); a = Math.min(a, z); } d(); });
-    $('#lo').onclick = () => { P.loop = [a, z]; P.train = null; begin(); }; $('#al').onclick = () => { P.loop = null; P.train = null; intro(); }; $('#lt').onclick = () => { P.loop = [a, z]; P.train = { goal: 1, n: 0, low: 0, best: 0 }; P.mode = 'tempo'; P.speed = .5; begin(); }; }; d();
+    $('#lo').onclick = () => { P.loop = [a, z]; P.part = null; P.train = null; begin(); }; $('#al').onclick = () => { P.loop = null; P.part = null; P.train = null; intro(); }; $('#lt').onclick = () => { P.loop = [a, z]; P.part = null; P.train = { goal: 1, n: 0, low: 0, best: 0 }; P.mode = 'tempo'; P.speed = .5; begin(); }; }; d();
 }
 
 function begin(demo) {
   stopRun(); audio(); $('#ov').innerHTML = ''; $('.say').className = 'say';
-  const { b, p } = P, [a, z] = P.loop || [0, b.bars - 1], t0 = a * b.barLen, t1 = (z + 1) * b.barLen, inR = b.notes.filter(n => n.t >= t0 - 1e-6 && n.t < t1 - 1e-6);
+  const { b, p } = P, [a, z] = P.loop || [0, b.bars - 1], t0 = b.barAt(a), t1 = b.barAt(z + 1), inR = b.notes.filter(n => n.t >= t0 - 1e-6 && n.t < t1 - 1e-6);
   const mine = demo ? [] : inR.filter(n => P.hands.includes(n.hand)); if (!demo && !mine.length) { toast('There are no notes for that hand in these bars.'); P.run = null; intro(); return; }
   const beatMs = 60000 / (p.bpm * P.speed), auto = inR.filter(n => demo ? P.hands.includes(n.hand) : S.set.other && !P.hands.includes(n.hand)).map(n => ({ n }));
   const g = demo ? null : new Grader({ mode: P.mode, notes: mine, beatMs, offset: S.set.offset, barLen: b.barLen });
@@ -206,16 +207,16 @@ function frame() {
   }
   paint(now); requestAnimationFrame(frame);
 }
-const HC = { R: '#ffb52e', L: '#4db8e8' };
+const HC = { R: '#ffb52e', L: '#4db8e8', V: '#b9a3c9' };
 function paint(now) {
   const { c, w, h } = fit(P.cv); if (!w || !h) return; const { b, p } = P, r = P.run;
   if (!P.K || P.kw !== w) { let lo = Math.min(...b.notes.map(n => n.midi)) - 2, hi = Math.max(...b.notes.map(n => n.midi)) + 2; while (hi - lo < (w < 600 ? 19 : 28)) { lo--; hi++; } lo = Math.max(36, lo); hi = Math.min(96, hi); P.K = keyMap(lo, hi, w); P.kw = w; }
-  const K = P.K, kh = P.kh = P.only ? Math.max(70, h - 64) : clamp(h * .4, 96, 190), y0 = P.ky = h - kh, t = r ? r.t : 0, ppb = clamp(y0 / 4.2, 46, 110) * (p.ts[1] === 8 ? 2 : 1), sk = P.hands;
+  const K = P.K, kh = P.kh = P.only ? Math.max(70, h - 64) : clamp(h * .4, 96, 190), y0 = P.ky = h - kh, t = r ? r.t : P.loop ? b.barAt(P.loop[0]) : 0, ppb = clamp(y0 / 4.2, 46, 110) * (p.ts[1] === 8 ? 2 : 1), sk = P.hands;
   $('.play').style.setProperty('--kh', kh + 'px');
   c.fillStyle = '#1e1215'; c.fillRect(0, 0, w, h);
   const hint = !P.only || (r && (r.demo || (r.g && r.g.mode === 'wait' && r.g.group && r.g.group.slips)));
   for (const m of K.whites) if (m % 12 === 0 || m % 12 === 5) { c.fillStyle = '#ffffff12'; c.fillRect(K.x[m].x, 0, 1, y0); }
-  for (let i = Math.max(0, Math.floor(t / b.barLen)); i <= b.bars; i++) { const y = y0 - (i * b.barLen - t) * ppb; if (y < 0 || P.only) break; if (y > y0) continue; c.fillStyle = '#ffffff24'; c.fillRect(0, y, w, 1); c.fillStyle = '#cbb9be'; c.font = '600 14px Figtree'; c.textAlign = 'left'; if (i < b.bars) c.fillText('Bar ' + (i + 1), 8, y - 6); }
+  for (let i = Math.max(0, p.bt ? barIn(p.bt, Math.max(0, t)) : Math.floor(t / b.barLen)); i <= b.bars; i++) { const y = y0 - (b.barAt(i) - t) * ppb; if (y < 0 || P.only) break; if (y > y0) continue; c.fillStyle = '#ffffff24'; c.fillRect(0, y, w, 1); c.fillStyle = '#cbb9be'; c.font = '600 14px Figtree'; c.textAlign = 'left'; if (i < b.bars) c.fillText('Bar ' + (i + 1), 8, y - 6); }
   c.save(); c.beginPath(); c.rect(0, 0, w, y0); c.clip();
   const now2 = {};
   for (const n of b.notes) {
@@ -236,7 +237,7 @@ function paint(now) {
   const gate = r ? (r.gate == null ? r.t0 : r.gate) : 0;
   if (r && !r.paused && r.g && r.g.mode === 'tempo' && t < gate - 1e-6) { const per = Math.round(r.lead / r.beatLen), q = (t - gate + r.lead) / r.beatLen, f = clamp(q - Math.floor(q), 0, 1), z = motion() ? 1.35 - .35 * Math.min(1, f * 5) : 1; c.save(); c.translate(w / 2, y0 * .5); c.scale(z, z); c.globalAlpha = motion() ? 1 - f * .6 : 1; c.fillStyle = '#fff'; c.font = `800 ${P.only ? 46 : clamp(y0 * .5, 60, 150)}px Gabarito`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(clamp(Math.floor(q) + 1, 1, per), 0, 0); c.restore(); }
   $('.prog').style.transform = `scaleX(${r ? clamp((t - r.t0) / (r.t1 - r.t0), 0, 1) : 0})`;
-  if (P.sheet) { const box = $('.sheet'), s = Math.min(P.only ? 1.7 : 1.15, box.clientHeight / P.sheet.h); $('.sheet .in').style.transform = `translate(${box.clientWidth * .22 - P.sheet.at(r ? r.t : 0) * s}px,${(box.clientHeight - P.sheet.h * s) / 2}px) scale(${s})`; }
+  if (P.sheet && P.sheet.paint) P.sheet.paint(r ? r.t : P.loop ? b.barAt(P.loop[0]) : 0, P.only); else if (P.sheet) { const box = $('.sheet'), s = Math.min(P.only ? 1.7 : 1.15, box.clientHeight / P.sheet.h); $('.sheet .in').style.transform = `translate(${box.clientWidth * .22 - P.sheet.at(r ? r.t : 0) * s}px,${(box.clientHeight - P.sheet.h * s) / 2}px) scale(${s})`; }
 }
 
 /* ---------- Afterwards ---------- */
@@ -261,6 +262,8 @@ function finish() {
   if (counts) { (S.steps[p.id] = S.steps[p.id] || [])[si] = Math.max(old || 0, R.score); }
   const top = run.top; S.runs.push({ p: p.id, at: Date.now(), sc: R.score, h: hands, m: mode, sp: speed, lp: loop ? 1 : 0, lean: R.lean, tr: train ? 1 : 0, bal: R.bal }); if (S.runs.length > 600) S.runs.splice(0, S.runs.length - 600);
   const isDone = pieceDone(p); if (isDone && !p.sight && !loop && hands.length === b.hands.length) { const v = S.review[p.id]; if (!wasDone || !v) S.review[p.id] = { iv: 1, due: dayAdd(1) }; else if (v.due <= dayKey()) { const iv = R.score >= PASS ? Math.min(60, v.iv * 2 + 1) : 1; S.review[p.id] = { iv, due: dayAdd(iv) }; } }
+  const pOK = P.part != null && loop && hands === s.h && mode === s.m && speed >= s.s - .001 && R.score >= PASS, part = P.part, Pt = partsOf(p); if (pOK) { const o = S.parts[p.id] = S.parts[p.id] || {}; o[loop[0]] = Math.max(o[loop[0]] || 0, si + 1); }
+  const pNext = pOK ? si < L.length - 1 ? { part, loop, step: si + 1, t: L[si + 1].t.toLowerCase() } : Pt[part + 1] ? { part: part + 1, loop: Pt[part + 1], step: Math.min(partDone(p, Pt[part + 1][0]), L.length - 1), t: `bars ${Pt[part + 1][0] + 1} to ${Pt[part + 1][1] + 1}` } : { part: null, loop: null, step: nextStep(p), t: 'the whole piece' } : null;
   if (lesson && isDone) S.lessons[lesson] = S.lessons[lesson] || dayKey();
   markPlan(p.id); saveNow(); closePlayer();
   const again = o => openPlayer(p.id, Object.assign({ step: si, from, lesson, only, go: true }, o)), ns = nextStep(p), up = counts && R.score >= PASS && ns !== si, over = isDone && counts && R.score >= PASS;
@@ -269,11 +272,12 @@ function finish() {
   $('#app').innerHTML = `<main><div class="res"><aside><span class="num">${R.score}%</span>${bigStars(starsOf(R.score))}<p>${mode === 'wait' ? `${R.total} notes, ${R.wrong} wrong key${R.wrong === 1 ? '' : 's'}` : `${R.total - R.missed} of ${R.total} notes in time, ${R.wrong} wrong key${R.wrong === 1 ? '' : 's'}`}</p>${top >= 10 ? `<p>Longest run: ${top} in a row</p>` : ''}${old != null && counts ? `<p>${R.score > old ? `Your best so far. It was ${old}%.` : `Your best is ${Math.max(old, R.score)}%.`}</p>` : ''}</aside>
     <section><div><h1>${train ? 'Full speed reached' : p.sight && R.score >= PASS ? 'Well read' : over ? 'Piece learned' : up ? 'Step complete' : R.score >= PASS ? 'Well played' : R.score >= 60 ? 'Getting there' : 'Slow it down'}</h1><p class="mute">${esc(p.title)}, ${loop ? loop[0] === loop[1] ? `bar ${loop[0] + 1}` : `bars ${loop[0] + 1} to ${loop[1] + 1}` : hands === s.h && mode === s.m ? s.t.toLowerCase() : `${{ R: 'right hand', L: 'left hand', RL: 'both hands' }[hands]}, ${mode === 'wait' ? 'at your own pace' : 'in time'}`} at ${Math.round(speed * 100)}%</p></div>
     <div class="fix">${fx.map((f, i) => `<div><p><b>${esc(f.t)}</b>${esc(f.d)}</p>${f.loop || f.hand || f.go ? `<button class="btn line" data-f="${i}">${f.loop ? 'Fix it' : 'Practise it'}</button>` : ''}</div>`).join('')}</div>
-    <div class="acts">${p.sight ? `<button class="btn big" id="nt">New tune</button>` : ''}${p.sight ? '' : over ? `<button class="btn big" id="nx">${lesson ? 'Continue' : 'Done'}</button>` : up ? `<button class="btn big" id="nx">Next: ${esc(L[ns].t.toLowerCase())}</button>` : loop ? `<button class="btn big" id="nx">Back to the whole piece</button>` : ''}<button class="btn big ${over || up || loop || p.sight ? 'line' : ''}" id="ag">Play again</button>${take.n.length ? '<button class="btn big line" id="hr">Hear your run</button>' : ''}<button class="btn big line" id="ex">Finish</button></div></section></div></main>`;
-  if (!noParty) celebrate(starsOf(R.score), up || over || train);
+    <div class="acts">${pNext ? `<button class="btn big" id="pn">Next: ${esc(pNext.t)}</button>` : ''}${p.sight ? `<button class="btn big" id="nt">New tune</button>` : ''}${p.sight || pNext || part != null ? '' : over ? `<button class="btn big" id="nx">${lesson ? 'Continue' : 'Done'}</button>` : up ? `<button class="btn big" id="nx">Next: ${esc(L[ns].t.toLowerCase())}</button>` : loop ? `<button class="btn big" id="nx">Back to the whole piece</button>` : ''}<button class="btn big ${over || up || pNext || (loop && part == null) || p.sight ? 'line' : ''}" id="ag">Play again</button>${take.n.length ? '<button class="btn big line" id="hr">Hear your run</button>' : ''}<button class="btn big line" id="ex">Finish</button></div></section></div></main>`;
+  if (!noParty) celebrate(starsOf(R.score), up || over || train || (pNext && si === L.length - 1));
+  if ($('#pn')) $('#pn').onclick = () => openPlayer(p.id, { step: pNext.step, part: pNext.part, loop: pNext.loop, from, go: true });
   if ($('#nt')) $('#nt').onclick = () => newSight(p.sight, from); if ($('#hr')) $('#hr').onclick = () => openReplay(p.id, take, () => show(true));
   $$('[data-f]').forEach(x => x.onclick = () => { const f = fx[x.dataset.f]; if (f.go) return openChapter(f.go, from === 'path' ? 'path' : 'drills'); again(f.loop && mode === 'tempo' ? { loop: f.loop, train: true, speed: clamp(Math.round((speed - .2) * 20) / 20, .4, .9), hands, mode } : f.loop ? { loop: f.loop, speed: clamp(speed - .15, .4, 1), hands, mode } : { hands: f.hand, mode: 'wait', speed, loop }); });
-  $('#ag').onclick = () => again({ loop, speed, hands, mode }); $('#ex').onclick = () => go(from === 'lesson' ? 'path' : from);
+  $('#ag').onclick = () => again({ loop, part, speed, hands, mode }); $('#ex').onclick = () => go(from === 'lesson' ? 'path' : from);
   if ($('#nx')) $('#nx').onclick = () => over ? (lesson ? go('today') : go(from)) : up ? openPlayer(p.id, { step: ns, from, lesson, go: true }) : openPlayer(p.id, { step: si, from, lesson });
   }; show();
 }

@@ -201,10 +201,11 @@ function parseHand(src, barLen, hand, pos) {
   }
   return { items, bars: bar, end: t };
 }
+const barIn = (bt, t) => { let a = 0, z = bt.length - 2; while (a < z) { const m = (a + z + 1) >> 1; if (bt[m] <= t + 1e-6) a = m; else z = m - 1; } return a; };
 function buildPiece(p) {
   if (p.built) return p.built;
   const barLen = p.ts[0] * 4 / p.ts[1];
-  if (p.raw) { const end = Math.max(...p.raw.map(n => n[0] + n[1])); return p.built = { notes: p.raw.map((n, id) => ({ id, t: n[0], dur: n[1], midi: n[2], hand: n[3], bar: Math.floor(n[0] / barLen + 1e-6) })), barLen, bars: Math.ceil(end / barLen - 1e-6), hands: [...new Set(p.raw.map(n => n[3]))], sheet: null }; }
+  if (p.raw) { const end = Math.max(...p.raw.map(n => n[0] + n[1])); return p.built = { notes: p.raw.map((n, id) => ({ id, t: n[0], dur: n[1], midi: n[2], hand: n[3], bar: p.bt ? barIn(p.bt, n[0]) : Math.floor(n[0] / barLen + 1e-6) })), barLen, bars: p.bt ? p.bt.length - 1 : Math.ceil(end / barLen - 1e-6), barAt: i => p.bt ? p.bt[Math.min(i, p.bt.length - 1)] : i * barLen, hands: ['R', 'L'].filter(h => p.raw.some(n => n[3] === h)), sheet: p.sc ? { engraved: 1 } : null }; }
   const sheet = {}, notes = []; let bars = 0;
   for (const h of ['R', 'L']) if (p[h]) {
     const r = sheet[h] = parseHand(p[h], barLen, h, p.pos); bars = Math.max(bars, r.bars); let open = [];
@@ -215,7 +216,7 @@ function buildPiece(p) {
     }
   }
   notes.sort((a, b) => a.t - b.t || a.midi - b.midi).forEach((n, i) => n.id = i);
-  return p.built = { notes, barLen, bars, hands: ['R', 'L'].filter(h => p[h]), sheet };
+  return p.built = { notes, barLen, bars, barAt: i => i * barLen, hands: ['R', 'L'].filter(h => p[h]), sheet };
 }
 
 /* ---------- Reading a MIDI file ---------- */

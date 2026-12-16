@@ -123,3 +123,12 @@ nav{overflow-y:auto}nav button{flex:none}nav button{min-height:62px}
 .dyn{font-style:italic;font-family:Georgia,serif!important;font-size:64px!important}.vo p{display:flex;gap:14px;font-size:15px}.vo p span{width:54px;text-align:center}.vo{display:grid;justify-items:center;gap:6px}
 .drill .q>.fig,.drill #nt{display:grid;justify-items:center;width:100%}
 .play header h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.play header h2 small{overflow:hidden;text-overflow:ellipsis}
+/* ---------- Library ---------- */
+.sheet.cv::after{display:none}.sheet canvas.sc{position:absolute;inset:0;width:100%;height:100%;display:block}.sheet.cv{height:clamp(160px,30vh,270px)}
+.lb{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px}.lb input,.lb select{height:52px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:#fff;font-weight:600;font-size:16px;user-select:text;-webkit-user-select:text;width:100%}
+.rows{border-top:2px solid var(--ink)}.rows button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 190px 150px 70px;gap:18px;align-items:center;min-height:64px;padding:8px 6px;border-bottom:1px solid var(--line)}.rows button:active{background:var(--soft)}.rows b{display:block;line-height:1.25}
+.lvl{font-weight:650}.l1,.l2{color:var(--ok)}.l3,.l4{color:#96610a}.l5,.l6{color:#b3142c}
+.parts{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.parts button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;background:var(--soft);font-weight:600}.parts .on{background:var(--ink);color:#fff}.parts .ok{color:var(--ok)}.parts .on.ok{color:#8ff0c0}.parts small{margin-left:6px}
+@media(max-width:760px){.lb{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lb input{grid-column:1/-1}.rows button{grid-template-columns:minmax(0,1fr) auto}.rows button>small:nth-of-type(1){display:none}.rows .stars{display:none}}
+@media(max-height:520px){.play.only .sheet.cv{display:block}}
+.sheet.cv{height:clamp(180px,37vh,360px)}.play.only .sheet.cv{height:auto}

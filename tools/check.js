@@ -19,6 +19,15 @@ assert.deepStrictEqual(m.raw, [[0, 2, 48, 'L'], [0, 1, 72, 'R'], [1, 1, 74, 'R']
 const { CHAPTERS, makeSight } = require('../app/src/main/assets/www/reading.js');
 for (const c of CHAPTERS) { assert.strictEqual(c.steps[c.steps.length - 1].s, 'check', c.id); for (const x of c.steps) { for (const q of x.pat ? [x.pat] : x.pats || []) assert.strictEqual(q.reduce((a, b) => a + Math.abs(b), 0), 4, c.id + ' rhythm'); for (const m of x.pool || []) assert(m >= 36 && m <= 96); } }
 for (let n = 1; n <= 5; n++) for (let i = 0; i < 400; i++) { const q = makeSight(n), b = buildPiece(q); for (const x of b.notes) assert(x.midi >= 36 && x.midi <= 96); for (const h of b.hands) { const v = b.notes.filter(x => x.hand === h).map(x => x.midi); assert(new Set(v).size > 1, q.id + ' is one note'); } }
+// Every engraved score: notes in order and inside 61 keys, bars in order, a place on the page for every note.
+const fs = require('fs'), dir = __dirname + '/../app/src/main/assets/www/scores/'; let rows = null, one = null, total = 0;
+new Function('LIBRARY', fs.readFileSync(dir + 'index.js', 'utf8'))(r => rows = r);
+for (const [id, title, by, level, bars, bpm, n, d, , hs] of rows) try {
+  new Function('SCORE', fs.readFileSync(dir + id + '.js', 'utf8'))((i, s) => { assert.strictEqual(i, id); one = s; });
+  assert(title && by && level >= 1 && level <= 6 && bpm > 20 && n && d && /^(RL|R|L)$/.test(hs)); assert.strictEqual(one.b.length - 1, bars); assert(one.b.every((b, i) => !i || b > one.b[i - 1]), 'bars out of order'); assert(one.x.length >= 4);
+  let t = 0; for (let i = 0; i < one.n.length; i += 4) { t += one.n[i]; assert(one.n[i] >= 0 && one.n[i + 1] > 0 && one.n[i + 2] >= 36 && one.n[i + 2] <= 96 && t < one.b[bars], 'note ' + i / 4); total++; } assert.strictEqual(one.h.length, one.n.length / 4); assert(one.h.filter(h => !h.length).length < one.h.length * .05, 'notes missing on the page');
+} catch (e) { bad++; console.error(id + ' ' + title + ': ' + e.message); }
+console.log(rows.length + ' library scores checked, ' + total + ' notes');
 console.log(CHAPTERS.length + ' reading chapters and 2000 sight-reading tunes checked');
 console.log(Object.keys(PIECES).length + ' pieces and ' + ids.size + ' lessons checked, ' + bad + ' problems');
 process.exit(bad ? 1 : 0);

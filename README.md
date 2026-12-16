@@ -18,6 +18,12 @@ Every day the app builds a short plan from what went wrong lately: the bar you k
 
 ![Classical songs](docs/songs.png)
 
+## 555 complete scores
+
+![Clair de Lune](docs/score.png)
+
+The library holds 555 public-domain pieces from 514 score files, with full sheet music: Bach, Beethoven, Chopin, Debussy, Joplin, Mozart, Satie, Schubert and more. Search by name or composer and filter by level. Long pieces are split into parts of eight bars. Scores with a singer or other instruments play the other part for you. They come from CC0 editions of the [Mutopia Project](https://www.mutopiaproject.org); see [tools/library](tools/library) for how they were made and which files were left out.
+
 ## Soft and loud
 
 Five lessons use the piano's touch sensitivity: finding your soft and loud, growing and fading, an even scale, and letting the melody sing above the left hand.
