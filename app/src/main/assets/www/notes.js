@@ -70,7 +70,7 @@ let C0 = null;
 function endChapter() { if (!C0) return; ears.delete(C0.ear); C0.timers.forEach(clearTimeout); cancelAnimationFrame(C0.raf); C0 = null; }
 function openChapter(id, from = 'notes') {
   closePlayer(); endDrill(); endChapter(); if (stopLive) { stopLive(); stopLive = null; } audio(); view = 'chapter';
-  const ch = CHAPTERS.find(c => c.id === id), me = C0 = { ch, i: 0, from, timers: [], marks: {}, on: null }; me.ear = (on, m, v, t) => C0 === me && me.on && me.on(on, m, t); ears.add(me.ear);
+  const ch = [...CHAPTERS, ...LOUD].find(c => c.id === id), me = C0 = { ch, i: 0, from, timers: [], marks: {}, on: null }; me.ear = (on, m, v, t) => C0 === me && me.on && me.on(on, m, t, v); ears.add(me.ear);
   $('#app').className = 'full'; $('#app').innerHTML = `<div class="drill chap"><header><button class="ib" id="bk" aria-label="Back">${I.back}</button><div class="bar" style="flex:1;margin:0"><i id="pb" style="width:0"></i></div><b>${esc(ch.title)}</b></header><div class="q"></div><canvas id="live"></canvas></div>`;
   $('#bk').onclick = () => go(from); stopLive = liveKeys($('#live'), 36, 96, () => me.marks); chStep();
 }
@@ -87,7 +87,7 @@ function chStep() {
     return;
   }
   // Everything else is a list of questions.
-  const kind = st.s === 'check' ? st.kind || 'mix' : st.s, total = st.s === 'check' ? (kind === 'hold' ? st.list.length : kind === 'tap' ? st.pats.length : kind === 'touch' ? st.kinds.length : 10) : kind === 'next' ? st.pairs.length : kind === 'hold' ? st.list.length : kind === 'tap' || kind === 'touch' ? 1 : st.n;
+  const kind = st.s === 'check' ? st.kind || 'mix' : st.s, total = st.s === 'check' ? (kind === 'hold' ? st.list.length : kind === 'tap' ? st.pats.length : kind === 'touch' || kind === 'shape' ? st.kinds.length : kind === 'vel' ? st.list.length : kind === 'voice' ? st.n : 10) : kind === 'cal' || kind === 'shape' ? 1 : kind === 'next' ? st.pairs.length : kind === 'hold' || kind === 'vel' ? st.list.length : kind === 'tap' || kind === 'touch' ? 1 : st.n;
   const R = { n: 0, ok: 0, last: null }; const test = st.s === 'check';
   const done = () => { if (!test) return next(); const need = Math.ceil(total * .8), pass = R.ok >= need; const first = pass && !S.theory[c.ch.id]; if (pass) { S.theory[c.ch.id] = { at: dayKey(), b: Math.max(R.ok / total, (S.theory[c.ch.id] || {}).b || 0) }; markPlan(c.ch.id); } saveNow(); chEnd(R.ok, total, pass, first); };
   const ask = () => { if (R.n >= total) return done(); $('#pb').style.width = 100 * (c.i + R.n / total) / c.ch.steps.length + '%'; R.slip = false; c.marks = {}; c.on = null; QK[kind === 'mix' ? (st.by || Math.random() < .7 ? 'play' : 'name') : kind](st, R, frame, ans); };
@@ -138,7 +138,7 @@ const QK = {
   }
 };
 function chEnd(ok, total, pass, first) {
-  const { ch, from } = C0, i = CHAPTERS.indexOf(ch), nx = CHAPTERS[i + 1]; endChapter(); if (stopLive) { stopLive(); stopLive = null; } const st = pass ? ok === total ? 3 : 2 : ok / total >= .6 ? 1 : 0;
-  $('#app').innerHTML = `<main><div class="res"><aside><span class="num">${ok}</span><p>of ${total} right first time</p>${bigStars(st)}</aside><section><h1>${pass ? 'Chapter done' : 'Almost there'}</h1><p>${esc(ch.title)}${pass ? (nx ? `. Next: ${esc(nx.title.toLowerCase())}` : '. You can read everything in the course now. Keep it fresh with sight reading.') : `. You need ${Math.ceil(total * .8)} right first time. Go through it once more, slowly.`}</p><div class="acts"><button class="btn big" id="nx">${pass ? nx ? 'Next chapter' : 'Read real music' : 'Try again'}</button><button class="btn big line" id="ex">Finish</button></div></section></div></main>`;
-  celebrate(st, first); $('#nx').onclick = () => !pass ? openChapter(ch.id, from) : nx ? openChapter(nx.id, from) : newSight(1, from); $('#ex').onclick = () => go(from);
+  const { ch, from } = C0, set = LOUD.includes(ch) ? LOUD : CHAPTERS, loud = set === LOUD, i = set.indexOf(ch), nx = set[i + 1]; endChapter(); if (stopLive) { stopLive(); stopLive = null; } const st = pass ? ok === total ? 3 : 2 : ok / total >= .6 ? 1 : 0;
+  $('#app').innerHTML = `<main><div class="res"><aside><span class="num">${ok}</span><p>of ${total} right first time</p>${bigStars(st)}</aside><section><h1>${pass ? loud ? 'Lesson done' : 'Chapter done' : 'Almost there'}</h1><p>${esc(ch.title)}${pass ? (nx ? `. Next: ${esc(nx.title.toLowerCase())}` : loud ? '. Now use it: play a song you know and let the melody sing.' : '. You can read everything in the course now. Keep it fresh with sight reading.') : `. You need ${Math.ceil(total * .8)} right first time. Go through it once more, slowly.`}</p><div class="acts"><button class="btn big" id="nx">${pass ? nx ? loud ? 'Next lesson' : 'Next chapter' : loud ? 'Pick a song' : 'Read real music' : 'Try again'}</button><button class="btn big line" id="ex">Finish</button></div></section></div></main>`;
+  celebrate(st, first); $('#nx').onclick = () => !pass ? openChapter(ch.id, from) : nx ? openChapter(nx.id, from) : loud ? go('songs') : newSight(1, from); $('#ex').onclick = () => go(from);
 }

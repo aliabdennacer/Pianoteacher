@@ -1,9 +1,11 @@
 package com.aliabdennacer.pianoteacher;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,7 +23,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity implements MidiLink.Listener {
-    private static final int PICK = 1, SAVE = 2;
+    private static final int PICK = 1, SAVE = 2, NOTIFY = 3;
     private WebView web;
     private MidiLink midi;
     private ValueCallback<Uri[]> picking;
@@ -114,6 +116,14 @@ public class MainActivity extends Activity implements MidiLink.Listener {
         }
     }
 
+    @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        super.onRequestPermissionsResult(request, names, results);
+        if (request != NOTIFY) return;
+        boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (!ok) Reminder.set(this, false, 20, 0);
+        js("window.appNotify&&appNotify(" + ok + ")");
+    }
+
     /** What the app's screens can ask Android to do. */
     private final class Bridge {
         @JavascriptInterface public boolean midiSupported() { return midi.supported(); }
@@ -125,6 +135,19 @@ public class MainActivity extends Activity implements MidiLink.Listener {
         }
         @JavascriptInterface public void save(String json) {
             getSharedPreferences("progress", Context.MODE_PRIVATE).edit().putString("state", json).apply();
+        }
+        @JavascriptInterface public void status(String json) {
+            Status.save(MainActivity.this, json);
+            StreakWidget.refresh(MainActivity.this);
+        }
+        @JavascriptInterface public void remind(boolean on, int hour, int minute) {
+            runOnUiThread(() -> {
+                Reminder.set(MainActivity.this, on, hour, minute);
+                if (on && Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY);
+                }
+            });
         }
         @JavascriptInterface public void export(String fileName, String text) {
             runOnUiThread(() -> {

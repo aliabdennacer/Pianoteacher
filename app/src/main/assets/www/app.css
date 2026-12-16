@@ -116,3 +116,10 @@ nav{overflow-y:auto}nav button{flex:none}nav button{min-height:62px}
 .rep .key{display:flex;gap:8px 22px;flex-wrap:wrap;padding:10px 18px 0;font-size:14px;color:#e9dfe2}.rep .key i{display:inline-block;width:22px;height:10px;border-radius:4px;margin-right:8px}.rep .key .o{box-shadow:inset 0 0 0 1.5px var(--r);height:14px;vertical-align:-2px}.rep .ctl{display:flex;align-items:center;gap:14px;padding:12px 18px 18px;flex-wrap:wrap}.rep .ctl p{color:#cbb9be}.rep #pp{min-width:150px}
 @media(max-width:760px){nav{overflow-x:auto;overflow-y:hidden}nav button{flex:1 0 62px;min-height:56px}.nmap .nh{padding:16px 18px}.hb i{width:62px}}
 @media(max-height:520px){.chap .q{gap:10px}.cs>p{font-size:16px}.cs h2{font-size:24px}.cs .num{font-size:52px}#map{height:300px}}
+/* ---------- Coach, loudness ---------- */
+.coach{font-size:18px;margin:6px 0 16px;max-width:60em}input[type=time]{height:52px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:#fff;font-weight:600}
+.lm{display:flex;gap:14px;align-items:flex-end;height:clamp(120px,24vh,200px)}.lm div{position:relative;width:54px;height:100%;border-radius:12px;background:var(--soft);overflow:hidden}.lm b{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--r);transition:height .16s cubic-bezier(.2,.9,.3,1)}.lm .ok{background:#5ee0a0}.lm .bad{background:#f08a94}
+.lm u{position:absolute;left:0;right:0;z-index:1;border-block:3px solid var(--ink);background:#1e12150f}.lm u.p{bottom:0;height:39%;border-bottom:0}.lm u.mf{bottom:39%;height:25%}.lm u.f{bottom:64%;height:36%;border-top:0}.lm div:only-child{width:110px}
+.dyn{font-style:italic;font-family:Georgia,serif!important;font-size:64px!important}.vo p{display:flex;gap:14px;font-size:15px}.vo p span{width:54px;text-align:center}.vo{display:grid;justify-items:center;gap:6px}
+.drill .q>.fig,.drill #nt{display:grid;justify-items:center;width:100%}
+.play header h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.play header h2 small{overflow:hidden;text-overflow:ellipsis}

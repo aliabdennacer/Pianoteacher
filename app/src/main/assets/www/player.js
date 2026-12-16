@@ -59,6 +59,7 @@ class Grader {
     R.mix = Object.values(mix).sort((a, b) => b.n - a.n)[0] || null;
     R.worst = Object.entries(R.bars).filter(([, b]) => b.bad > 0).sort((a, b) => b[1].bad / b[1].n - a[1].bad / a[1].n || b[1].bad - a[1].bad).map(([b]) => +b);
     const vs = this.hits.map(h => h.vel).filter(Boolean); if (vs.length > 7) { const a = vs.reduce((s, v) => s + v, 0) / vs.length; R.uneven = Math.round(Math.sqrt(vs.reduce((s, v) => s + (v - a) ** 2, 0) / vs.length)); }
+    const hv = h => { const a = this.hits.filter(x => x.n.hand === h && x.vel).map(x => x.vel); return a.length > 3 ? a.reduce((s, v) => s + v, 0) / a.length : null; }, hr = hv('R'), hl = hv('L'); if (hr != null && hl != null && new Set(vs).size > 1) R.bal = Math.round(hr - hl);
     return R;
   }
 }
@@ -69,7 +70,7 @@ function engrave(el, p) {
   const b = buildPiece(p); if (!VF || !b.sheet) return null;
   el.innerHTML = ''; const R = new VF.Renderer(el, VF.Renderer.Backends.SVG), hs = ['R', 'L'].filter(h => b.sheet[h]), two = hs.length === 2;
   const DU = { 4: 'w', 3: 'hd', 2: 'h', 1.5: 'qd', 1: 'q', .75: '8d', .5: '8', .25: '16' }, H = two ? 236 : 130; R.resize(10, H); const ctx = R.getContext();
-  const xs = [], els = {}; let x = 14;
+  const xs = [], els = {}, ties = [], prev = {}; let x = 14;
   for (let bar = 0; bar < b.bars; bar++) {
     const st = {}, vo = [], beams = [], made = [];
     for (const h of hs) {
@@ -87,9 +88,10 @@ function engrave(el, p) {
     for (const h of hs) { st[h].setWidth(w); st[h].setNoteStartX(start); st[h].setContext(ctx).draw(); }
     if (two && !bar) { new VF.StaveConnector(st.R, st.L).setType('brace').setContext(ctx).draw(); new VF.StaveConnector(st.R, st.L).setType('singleLeft').setContext(ctx).draw(); }
     f.format(vo, w - (start - x) - 24); hs.forEach((h, k) => vo[k].draw(ctx, st[h])); beams.forEach(q => q.setContext(ctx).draw());
-    for (const m of made) { if (m.i.whole) { xs.push([m.i.t, start + 8]); continue; } xs.push([m.i.t, m.n.getAbsoluteX() + 6]); if (!m.i.rest) (els[m.h + m.i.t.toFixed(3)] = els[m.h + m.i.t.toFixed(3)] || []).push(m.n.getSVGElement()); }
+    for (const m of made) { if (m.i.tie && prev[m.h]) ties.push([prev[m.h], m.n]); if (!m.i.rest) prev[m.h] = m.n; if (m.i.whole) { xs.push([m.i.t, start + 8]); continue; } xs.push([m.i.t, m.n.getAbsoluteX() + 6]); if (!m.i.rest) (els[m.h + m.i.t.toFixed(3)] = els[m.h + m.i.t.toFixed(3)] || []).push(m.n.getSVGElement()); }
     x += w;
   }
+  for (const [a, z] of ties) { const ix = a.getKeys().map((_, k) => k); new VF.StaveTie({ first_note: a, last_note: z, first_indices: ix, last_indices: ix }).setContext(ctx).draw(); }
   xs.push([b.bars * b.barLen, x]); xs.sort((a, c) => a[0] - c[0]); const pts = xs.filter((q, i) => !i || q[0] > xs[i - 1][0] + 1e-4);
   R.resize(x + 20, H);
   return { h: H, at: t => { let i = 0; while (i < pts.length - 2 && pts[i + 1][0] <= t) i++; const [a, b] = [pts[i], pts[i + 1]]; return a[1] + (b[1] - a[1]) * clamp((t - a[0]) / (b[0] - a[0]), t < 0 ? -3 : 0, 1); }, tint: (n, c) => { for (const e of els[n.hand + n.t.toFixed(3)] || []) if (e) for (const q of e.querySelectorAll('path')) { q.setAttribute('fill', c); q.setAttribute('stroke', c); } } };
@@ -170,7 +172,7 @@ function begin(demo) {
   const mine = demo ? [] : inR.filter(n => P.hands.includes(n.hand)); if (!demo && !mine.length) { toast('There are no notes for that hand in these bars.'); P.run = null; intro(); return; }
   const beatMs = 60000 / (p.bpm * P.speed), auto = inR.filter(n => demo ? P.hands.includes(n.hand) : S.set.other && !P.hands.includes(n.hand)).map(n => ({ n }));
   const g = demo ? null : new Grader({ mode: P.mode, notes: mine, beatMs, offset: S.set.offset, barLen: b.barLen });
-  const lead = demo ? 1 : P.mode === 'tempo' ? Math.max(b.barLen, 2) : 0, beatLen = p.ts[1] === 8 ? .5 : 1;
+  const lead = demo ? 1 : P.mode === 'tempo' ? b.barLen > 4 ? 3 : Math.max(b.barLen, 2) : 0, beatLen = p.ts[1] === 8 ? .5 : 1;
   P.run = { demo, g, auto, t0, t1, beatMs, beatLen, lead, start: performance.now() + 150 + (t0 === 0 ? 0 : 0) + lead * beatMs - t0 * beatMs, t: t0 - lead, last: performance.now(), clickAt: Math.round((t0 - lead) / beatLen), began: performance.now(), combo: 0, top: 0, idle: 0, gate: null, rec: [], open: {}, lost: 0 };
   const T = P.train; $('.trn').innerHTML = T && !demo ? `<b>Speed training</b><span>${P.loop ? P.loop[0] === P.loop[1] ? `Bar ${P.loop[0] + 1}` : `Bars ${P.loop[0] + 1} to ${P.loop[1] + 1}` : 'Whole piece'}</span><div class="bar"><i style="width:${100 * clamp((P.speed - .3) / .7, 0, 1)}%"></i></div><b>${Math.round(P.speed * 100)}%</b>` : '';
   P.flash = {}; if (P.sheet) b.notes.forEach(n => P.sheet.tint(n, P.hands.includes(n.hand) ? '#1e1215' : '#b9aaae')); chrome();
@@ -245,7 +247,8 @@ function coach(R, c) {
   if (R.lean != null && Math.abs(R.lean) > 45) f.push(R.lean < 0 ? { t: 'You are rushing', d: `Most notes came about ${-R.lean} ms early. Breathe out, and let the click happen before you move.` } : { t: 'You are a little behind the beat', d: `Most notes came about ${R.lean} ms late. Look further ahead and prepare each finger early. If you feel exactly on the click, adjust the timing in Settings.` });
   else if (R.spread > 55) f.push({ t: 'The beat is uneven', d: 'Some notes are early and others late. Count out loud while you play, at a slower speed.' });
   if (R.hand.R != null && R.hand.L != null && Math.abs(R.hand.R - R.hand.L) > 12) { const h = R.hand.R < R.hand.L ? 'R' : 'L'; f.push({ t: `Your ${h === 'R' ? 'right' : 'left'} hand needs more time`, d: `Right hand ${R.hand.R}% correct, left hand ${R.hand.L}%. Practise the weaker hand alone.`, hand: h }); }
-  if (c.scale && R.uneven > 13) f.push({ t: 'Some fingers are louder than others', d: 'In a scale every note should have the same weight. Watch for the thumb, which is naturally heavy.' });
+  if (R.bal != null && R.bal < 2 && R.score >= 70) f.push({ t: 'Your left hand covers the melody', d: 'Both hands are equally loud, or the left is louder. Keep the left hand light and close to the keys.', go: 'v5' });
+  if (c.scale && R.uneven > 13) f.push({ t: 'Some fingers are louder than others', d: 'In a scale every note should have the same weight. Watch for the thumb, which is naturally heavy.', go: 'v4' });
   if (!f.length) f.push({ t: R.score >= 95 ? 'Clean and steady' : 'Good work', d: 'Nothing stood out as a problem. Move on to the next step.' });
   return f.slice(0, 4);
 }
@@ -253,9 +256,10 @@ function finish() {
   const { p, b, si, L, run, loop, hands, mode, speed, from, lesson, train, only } = P; const take = takeOf(run, { h: hands, lp: loop ? 1 : 0, sc: 0 }); const R = run.g.report(), fx = coach(R, { key: p.key, bars: b.bars, scale: p.scale, tempo: mode === 'tempo' }), s = L[si];
   b.notes.forEach(n => delete n.seen);
   take.sc = R.score; if (!loop && !p.sight && take.n.length < 1500 && take.n.length) { const o = S.recs[p.id]; S.recs[p.id] = { first: o ? o.first : take, last: take }; } if (p.sight) { const o = S.sight[p.sight] || { c: 0, b: 0 }; S.sight[p.sight] = { c: o.c + 1, b: Math.max(o.b, R.score) }; markPlan('sight' + p.sight); }
+  noteTrouble(p, R, hands);
   const counts = !loop && hands === s.h && mode === s.m && speed >= s.s - .001, old = best(p.id)[si], wasDone = pieceDone(p);
   if (counts) { (S.steps[p.id] = S.steps[p.id] || [])[si] = Math.max(old || 0, R.score); }
-  const top = run.top; S.runs.push({ p: p.id, at: Date.now(), sc: R.score, h: hands, m: mode, sp: speed, lp: loop ? 1 : 0, lean: R.lean, tr: train ? 1 : 0 }); if (S.runs.length > 600) S.runs.splice(0, S.runs.length - 600);
+  const top = run.top; S.runs.push({ p: p.id, at: Date.now(), sc: R.score, h: hands, m: mode, sp: speed, lp: loop ? 1 : 0, lean: R.lean, tr: train ? 1 : 0, bal: R.bal }); if (S.runs.length > 600) S.runs.splice(0, S.runs.length - 600);
   const isDone = pieceDone(p); if (isDone && !p.sight && !loop && hands.length === b.hands.length) { const v = S.review[p.id]; if (!wasDone || !v) S.review[p.id] = { iv: 1, due: dayAdd(1) }; else if (v.due <= dayKey()) { const iv = R.score >= PASS ? Math.min(60, v.iv * 2 + 1) : 1; S.review[p.id] = { iv, due: dayAdd(iv) }; } }
   if (lesson && isDone) S.lessons[lesson] = S.lessons[lesson] || dayKey();
   markPlan(p.id); saveNow(); closePlayer();
@@ -264,11 +268,11 @@ function finish() {
   view = 'result'; $('#app').className = 'full';
   $('#app').innerHTML = `<main><div class="res"><aside><span class="num">${R.score}%</span>${bigStars(starsOf(R.score))}<p>${mode === 'wait' ? `${R.total} notes, ${R.wrong} wrong key${R.wrong === 1 ? '' : 's'}` : `${R.total - R.missed} of ${R.total} notes in time, ${R.wrong} wrong key${R.wrong === 1 ? '' : 's'}`}</p>${top >= 10 ? `<p>Longest run: ${top} in a row</p>` : ''}${old != null && counts ? `<p>${R.score > old ? `Your best so far. It was ${old}%.` : `Your best is ${Math.max(old, R.score)}%.`}</p>` : ''}</aside>
     <section><div><h1>${train ? 'Full speed reached' : p.sight && R.score >= PASS ? 'Well read' : over ? 'Piece learned' : up ? 'Step complete' : R.score >= PASS ? 'Well played' : R.score >= 60 ? 'Getting there' : 'Slow it down'}</h1><p class="mute">${esc(p.title)}, ${loop ? loop[0] === loop[1] ? `bar ${loop[0] + 1}` : `bars ${loop[0] + 1} to ${loop[1] + 1}` : hands === s.h && mode === s.m ? s.t.toLowerCase() : `${{ R: 'right hand', L: 'left hand', RL: 'both hands' }[hands]}, ${mode === 'wait' ? 'at your own pace' : 'in time'}`} at ${Math.round(speed * 100)}%</p></div>
-    <div class="fix">${fx.map((f, i) => `<div><p><b>${esc(f.t)}</b>${esc(f.d)}</p>${f.loop || f.hand ? `<button class="btn line" data-f="${i}">${f.loop ? 'Fix it' : 'Practise it'}</button>` : ''}</div>`).join('')}</div>
+    <div class="fix">${fx.map((f, i) => `<div><p><b>${esc(f.t)}</b>${esc(f.d)}</p>${f.loop || f.hand || f.go ? `<button class="btn line" data-f="${i}">${f.loop ? 'Fix it' : 'Practise it'}</button>` : ''}</div>`).join('')}</div>
     <div class="acts">${p.sight ? `<button class="btn big" id="nt">New tune</button>` : ''}${p.sight ? '' : over ? `<button class="btn big" id="nx">${lesson ? 'Continue' : 'Done'}</button>` : up ? `<button class="btn big" id="nx">Next: ${esc(L[ns].t.toLowerCase())}</button>` : loop ? `<button class="btn big" id="nx">Back to the whole piece</button>` : ''}<button class="btn big ${over || up || loop || p.sight ? 'line' : ''}" id="ag">Play again</button>${take.n.length ? '<button class="btn big line" id="hr">Hear your run</button>' : ''}<button class="btn big line" id="ex">Finish</button></div></section></div></main>`;
   if (!noParty) celebrate(starsOf(R.score), up || over || train);
   if ($('#nt')) $('#nt').onclick = () => newSight(p.sight, from); if ($('#hr')) $('#hr').onclick = () => openReplay(p.id, take, () => show(true));
-  $$('[data-f]').forEach(x => x.onclick = () => { const f = fx[x.dataset.f]; again(f.loop && mode === 'tempo' ? { loop: f.loop, train: true, speed: clamp(Math.round((speed - .2) * 20) / 20, .4, .9), hands, mode } : f.loop ? { loop: f.loop, speed: clamp(speed - .15, .4, 1), hands, mode } : { hands: f.hand, mode: 'wait', speed, loop }); });
+  $$('[data-f]').forEach(x => x.onclick = () => { const f = fx[x.dataset.f]; if (f.go) return openChapter(f.go, from === 'path' ? 'path' : 'drills'); again(f.loop && mode === 'tempo' ? { loop: f.loop, train: true, speed: clamp(Math.round((speed - .2) * 20) / 20, .4, .9), hands, mode } : f.loop ? { loop: f.loop, speed: clamp(speed - .15, .4, 1), hands, mode } : { hands: f.hand, mode: 'wait', speed, loop }); });
   $('#ag').onclick = () => again({ loop, speed, hands, mode }); $('#ex').onclick = () => go(from === 'lesson' ? 'path' : from);
   if ($('#nx')) $('#nx').onclick = () => over ? (lesson ? go('today') : go(from)) : up ? openPlayer(p.id, { step: ns, from, lesson, go: true }) : openPlayer(p.id, { step: si, from, lesson });
   }; show();

@@ -251,4 +251,4 @@ function parseMidi(buf, name) {
   ts = ts || [4, 4]; const bl = ts[0] * 4 / ts[1], skip = Math.floor(raw[0][0] / bl + 1e-6) * bl; raw.forEach(n => n[0] = +(n[0] - skip).toFixed(4));
   return { title: name.replace(/\.midi?$/i, '').replace(/[_-]+/g, ' ').slice(0, 60), bpm: bpm || 90, ts, key: 'C', kind: 'song', by: 'Your MIDI file', level: 0, raw };
 }
-if (typeof module !== 'undefined') module.exports = { PIECES, STAGES, buildPiece, parseMidi };
+if (typeof module !== 'undefined') module.exports = { PIECES, STAGES, buildPiece, parseMidi, add };

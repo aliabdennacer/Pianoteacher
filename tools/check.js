@@ -1,5 +1,6 @@
 // Checks every song and lesson: bar lengths, key range, fingering, and that lessons point at real pieces.
 const { PIECES, STAGES, buildPiece, parseMidi } = require('../app/src/main/assets/www/music.js');
+require('../app/src/main/assets/www/songs.js');
 const assert = require('assert'); let bad = 0;
 for (const p of Object.values(PIECES)) try {
   const b = buildPiece(p);

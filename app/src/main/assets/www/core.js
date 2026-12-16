@@ -9,13 +9,13 @@ const N = window.Native || null;
 if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { const [a, b, c, d] = Array.isArray(r) ? r : [r, r, r, r]; this.moveTo(x + a, y); this.lineTo(x + w - b, y); this.quadraticCurveTo(x + w, y, x + w, y + b); this.lineTo(x + w, y + h - c); this.quadraticCurveTo(x + w, y + h, x + w - c, y + h); this.lineTo(x + d, y + h); this.quadraticCurveTo(x, y + h, x, y + h - d); this.lineTo(x, y + a); this.quadraticCurveTo(x, y, x + a, y); this.closePath(); };
 
 /* ---------- Progress ---------- */
-const FRESH = { v: 1, days: {}, steps: {}, runs: [], notes: {}, hands: { R: [0, 0], L: [0, 0] }, read: {}, lessons: {}, review: {}, drills: {}, plan: {}, songs: [], theory: {}, sight: {}, recs: {},
-  set: { goal: 15, names: 'abc', sound: 'auto', click: true, fingers: true, letters: true, sheet: true, other: true, offset: 0, motion: true, chime: true, autopause: true } };
+const FRESH = { v: 1, days: {}, steps: {}, runs: [], notes: {}, hands: { R: [0, 0], L: [0, 0] }, read: {}, lessons: {}, review: {}, drills: {}, plan: {}, songs: [], theory: {}, sight: {}, recs: {}, trouble: {}, vel: null,
+  set: { goal: 15, names: 'abc', sound: 'auto', click: true, fingers: true, letters: true, sheet: true, other: true, offset: 0, motion: true, chime: true, autopause: true, remind: false, remindAt: '20:00', asked: false } };
 let S = JSON.parse(JSON.stringify(FRESH));
 function adopt(o) { if (!o || o.v !== 1) return false; S = Object.assign(JSON.parse(JSON.stringify(FRESH)), o); S.set = Object.assign({}, FRESH.set, o.set); for (const p of S.songs) PIECES[p.id] = Object.assign({}, p); return true; }
 try { adopt(JSON.parse((N ? N.load() : localStorage.getItem('piano')) || 'null')); } catch (e) { console.warn('progress not read', e); }
 let saveT = 0;
-function saveNow() { clearTimeout(saveT); saveT = 0; const j = JSON.stringify(S); try { N ? N.save(j) : localStorage.setItem('piano', j); } catch (e) { toast('Progress could not be saved.'); } }
+function saveNow() { clearTimeout(saveT); saveT = 0; const j = JSON.stringify(S); try { N ? N.save(j) : localStorage.setItem('piano', j); if (window.tellAndroidSafe) tellAndroidSafe(); } catch (e) { toast('Progress could not be saved.'); } }
 const save = () => { if (!saveT) saveT = setTimeout(saveNow, 800); };
 const today = () => S.days[dayKey()] || (S.days[dayKey()] = { ms: 0, n: 0 });
 let lastPlay = 0;
@@ -26,7 +26,7 @@ function streak() { let n = 0, i = mins(dayKey()) >= 1 ? 0 : -1; while (mins(day
 /* ---------- Names ---------- */
 const ABC = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], DO = ['Do', 'Do#', 'Ré', 'Ré#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
 const FLAT = { 1: ['D♭', 'Ré♭'], 3: ['E♭', 'Mi♭'], 6: ['G♭', 'Sol♭'], 8: ['A♭', 'La♭'], 10: ['B♭', 'Si♭'] };
-const nameOf = (m, key) => { const i = S.set.names === 'do' ? 1 : 0; return key === 'F' && FLAT[m % 12] ? FLAT[m % 12][i] : (i ? DO : ABC)[m % 12].replace('#', '♯'); };
+const nameOf = (m, key) => { const i = S.set.names === 'do' ? 1 : 0; return /^(F|Bb|Eb)$/.test(key) && FLAT[m % 12] ? FLAT[m % 12][i] : (i ? DO : ABC)[m % 12].replace('#', '♯'); };
 const isBlack = m => [1, 3, 6, 8, 10].includes(m % 12);
 
 /* ---------- Sound: through the piano itself when connected, otherwise from the tablet ---------- */

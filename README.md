@@ -12,6 +12,16 @@ An Android app that teaches piano from the first note. It reads a USB piano (mad
 
 (Sample progress shown.)
 
+## Your coach
+
+Every day the app builds a short plan from what went wrong lately: the bar you keep missing, the notes you confuse, rushing, or a weaker hand. A reminder comes at the time you choose, only on days you have not practised, and a home screen widget shows your streak.
+
+![Classical songs](docs/songs.png)
+
+## Soft and loud
+
+Five lessons use the piano's touch sensitivity: finding your soft and loud, growing and fading, an even scale, and letting the melody sing above the left hand.
+
 ## Learning to read
 
 ![Notes](docs/notes.png)
@@ -38,4 +48,4 @@ Use a USB **data** cable from the piano's micro-USB port to the tablet. If the c
 - `app/src/main/assets/www`: the screens, songs and lessons, stored inside the app. `music.js` holds the music in a short text notation.
 - `tools/check.js`: checks every bar, key, lesson and reading chapter before each build.
 
-Sheet music is drawn with [VexFlow](https://vexflow.com) (MIT). Fonts are Figtree and Gabarito (OFL). The classical and traditional tunes are in the public domain; some are simplified.
+Sheet music is drawn with [VexFlow](https://vexflow.com) (MIT). Fonts are Figtree and Gabarito (OFL). The classical and traditional tunes are in the public domain. Pieces marked "after the score" were written out from CC0 editions of the [Mutopia Project](https://www.mutopiaproject.org); others are easy arrangements. "Corniche at Night" and "Over the Dunes" are original.
