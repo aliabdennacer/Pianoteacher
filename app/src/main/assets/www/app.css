@@ -77,3 +77,29 @@ main{flex:1;overflow-y:auto;overscroll-behavior:contain}
 @media(max-width:760px){#app:not(.full){flex-direction:column-reverse}nav{width:auto;flex-direction:row;padding:6px;gap:2px}nav button{flex:1;min-height:56px;font-size:13px}nav .midi{display:none}.stage,.split,.res{grid-template-columns:minmax(0,1fr)}.hero .top{grid-template-columns:minmax(0,1fr)}.ring{display:none}.plan button+button{padding-left:0;border-left:0}h1{font-size:32px}.card p{font-size:18px}.res aside .num{font-size:64px}}
 @media(max-height:520px){.sheet{display:none}.play header{padding:4px 8px}.play header h2 small{display:none}.card{gap:8px;padding-top:12px}.card h1{font-size:28px}.card p{font-size:17px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---------- Motion ---------- */
+#conf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
+.btn,.ib,.lesson,.song,.plan button,.steps button{position:relative;overflow:hidden;transition:transform .16s cubic-bezier(.3,1.6,.5,1),background .18s,box-shadow .18s}
+.lesson:active,.song:active,.steps button:active{transform:scale(.97)}.ib:active{transform:scale(.9)}
+.rip{position:absolute;border-radius:50%;background:currentColor;opacity:.16;pointer-events:none;animation:rip .5s ease-out forwards}@keyframes rip{from{transform:scale(0)}to{transform:scale(1);opacity:0}}
+nav button{transition:background .2s,color .2s}nav button svg{transition:transform .25s cubic-bezier(.3,1.8,.5,1)}nav button:active svg{transform:scale(.8)}.enter{animation:none}nav button.on svg{animation:nudge .35s cubic-bezier(.3,1.6,.5,1)}@keyframes nudge{from{transform:translateY(6px) scale(.8)}}
+nav .midi.on i{animation:live 2.4s ease-out infinite}@keyframes live{0%{box-shadow:0 0 0 0 #5ee0a099}60%,100%{box-shadow:0 0 0 10px #5ee0a000}}
+.enter .page>*,.enter .hero .top>*,.card .mid>*,.res section>*,.res aside>p{animation:rise .42s cubic-bezier(.2,.8,.3,1) backwards}@keyframes rise{from{opacity:0;transform:translateY(16px)}}
+.enter .page>:nth-child(2),.card .mid>:nth-child(2),.enter .hero .top>:nth-child(2),.res section>:nth-child(2){animation-delay:.07s}.enter .page>:nth-child(3),.res section>:nth-child(3){animation-delay:.14s}.enter .page>:nth-child(n+4){animation-delay:.2s}
+.enter .bar i{animation:grow .8s cubic-bezier(.2,.8,.3,1) backwards;transform-origin:0 50%}@keyframes grow{from{transform:scaleX(0)}}
+.enter .days i{animation:up .6s cubic-bezier(.2,.8,.3,1) backwards;transform-origin:50% 100%}@keyframes up{from{transform:scaleY(0)}}
+.enter .ring circle+circle{animation:ring 1s cubic-bezier(.2,.8,.3,1) backwards}@keyframes ring{from{stroke-dasharray:0 400}}
+.enter .week .got i{animation:pop .4s cubic-bezier(.3,1.7,.5,1) backwards .25s}@keyframes pop{from{transform:scale(0)}}
+.lesson.next .dot{animation:glow 2s ease-out infinite}@keyframes glow{0%{box-shadow:0 0 0 0 #ffb52eaa}70%,100%{box-shadow:0 0 0 12px #ffb52e00}}
+.stars.pop i{font-style:normal;display:inline-block;color:#ffffff3d;margin:0 2px}.stars.pop .got{color:var(--r);animation:star .5s cubic-bezier(.3,1.9,.5,1) backwards var(--d)}@keyframes star{from{transform:scale(0) rotate(-70deg);opacity:0}}
+.seg{position:relative;isolation:isolate}.seg.sl::before{content:"";position:absolute;z-index:-1;top:4px;bottom:4px;left:0;width:var(--w);transform:translateX(var(--x));background:var(--ink);border-radius:9px;transition:transform .26s cubic-bezier(.3,1.25,.5,1),width .26s}.seg.nt::before{transition:none}.seg.sl .on{background:none}.seg button{transition:color .2s}.play .seg.sl::before{background:#fff}.play .seg.sl .on{background:none}
+.prog{display:block;height:4px;flex:none;background:var(--r);transform:scaleX(0);transform-origin:0 50%}
+.ib.go{background:#fff;color:var(--ink)}.ib:disabled{opacity:.35}
+.start{animation:fade .18s ease-out}.start>div{animation:sheet .3s cubic-bezier(.2,1.1,.4,1)}@keyframes fade{from{opacity:0}}@keyframes sheet{from{transform:translateY(24px) scale(.97);opacity:0}}
+.pz{justify-items:stretch;text-align:center}.pz .acts{justify-content:center}.pzi{justify-self:center;width:76px;height:76px;border-radius:50%;background:var(--r);display:grid;place-items:center;animation:pop .4s cubic-bezier(.3,1.7,.5,1)}.pzi svg{width:38px;height:38px}
+.say{transition:opacity .15s,transform .25s cubic-bezier(.3,1.5,.5,1);transform:translate(-50%,14px)}.say.on{transform:translate(-50%,0)}.say.bad.on{animation:shake .34s}@keyframes shake{25%{transform:translate(calc(-50% - 8px),0)}50%{transform:translate(calc(-50% + 7px),0)}75%{transform:translate(calc(-50% - 4px),0)}}
+.flash.ok{animation:pop .3s cubic-bezier(.3,1.7,.5,1)}.flash.bad{animation:sh2 .34s}@keyframes sh2{25%{transform:translateX(-8px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
+.drill .q>:first-child{animation:rise .28s cubic-bezier(.2,.8,.3,1)}#pb{transition:width .3s cubic-bezier(.2,.8,.3,1)}
+.still *,.still *::before{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important}}
+@media(max-height:520px){.pzi{display:none}.start>div{padding:16px;gap:10px}}

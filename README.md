@@ -8,7 +8,13 @@ An Android app that teaches piano from the first note. It reads a USB piano (mad
 ![Today](docs/today.png)
 ![Corrections after a run](docs/result.png)
 
+![Paused](docs/pause.png)
+
 (Sample progress shown.)
+
+## Pausing
+
+Tap the pause button, tap the falling notes, or press the lowest key on the piano. The same key continues. In time mode you get a count-in first, and the app pauses by itself when you stop playing. Animations, star sounds and automatic pausing can be switched off in Settings.
 
 ## Connect the piano
 

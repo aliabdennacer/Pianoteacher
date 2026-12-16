@@ -106,10 +106,11 @@ function openPlayer(id, opt = {}) {
     <div class="seg" id="ms"><button data-m="wait">Waits for you</button><button data-m="tempo">In time</button></div>
     <div class="seg"><button id="sl" aria-label="Slower">−</button><span class="spd" id="sp"></span><button id="fa" aria-label="Faster">+</button></div>
     <button class="ib" id="lp" aria-label="Repeat some bars">${I.loop}</button><button class="ib" id="ck" aria-label="Metronome">${I.click}</button>
-    <button class="ib" id="ls" aria-label="Listen">${I.ear}</button><button class="ib" id="rs" aria-label="Start again">${I.again}</button></header>
+    <button class="ib" id="ls" aria-label="Listen">${I.ear}</button><button class="ib" id="rs" aria-label="Start again">${I.again}</button><button class="ib go" id="pz" aria-label="Pause">${I.pause}</button></header><i class="prog"></i>
     ${b.sheet && S.set.sheet ? '<div class="sheet"><div class="in"></div></div>' : ''}
     <canvas class="main"></canvas><div class="say"></div><div id="ov"></div></div>`;
   P.cv = $('canvas.main'); P.sheet = $('.sheet .in') ? engrave($('.sheet .in'), p) : null;
+  $('#pz').onclick = () => pause(); P.cv.addEventListener('pointerdown', e => { if (P && e.clientY - P.cv.getBoundingClientRect().top < P.ky) pause(); });
   $('#bk').onclick = () => leave(); $('#rs').onclick = () => begin(); $('#ls').onclick = () => P.run && P.run.demo ? intro() : begin(true); $('#lp').onclick = pickLoop;
   $('#ck').onclick = () => { S.set.click = !S.set.click; save(); chrome(); };
   $$('#hs button').forEach(x => x.onclick = () => { P.hands = x.dataset.h; begin(); }); $$('#ms button').forEach(x => x.onclick = () => { P.mode = x.dataset.m; begin(); });
@@ -119,9 +120,30 @@ function openPlayer(id, opt = {}) {
 }
 function closePlayer() { if (!P) return; stopRun(); P.alive = false; ears.delete(onKey); P = null; }
 function leave() { const { from, lesson } = P; closePlayer(); go(from, lesson); }
-function stopRun() { if (P && P.run) { P.run.auto.forEach(a => a.on && soundOff(a.n.midi)); P.run = null; } hush(); }
-function chrome() { $$('#hs button').forEach(x => x.classList.toggle('on', x.dataset.h === P.hands)); $$('#ms button').forEach(x => x.classList.toggle('on', x.dataset.m === P.mode)); $('#sp').textContent = Math.round(P.speed * 100) + '%'; $('#lp').classList.toggle('on', !!P.loop); $('#ck').classList.toggle('on', S.set.click); $('#ls').classList.toggle('on', !!(P.run && P.run.demo)); }
+function stopRun() { FX.clear(); if (P && P.run) { P.run.auto.forEach(a => a.on && soundOff(a.n.midi)); P.run = null; } hush(); }
+function chrome() { $$('#hs button').forEach(x => x.classList.toggle('on', x.dataset.h === P.hands)); $$('#ms button').forEach(x => x.classList.toggle('on', x.dataset.m === P.mode)); $('#sp').textContent = Math.round(P.speed * 100) + '%'; $('#lp').classList.toggle('on', !!P.loop); $('#ck').classList.toggle('on', S.set.click); $('#ls').classList.toggle('on', !!(P.run && P.run.demo)); $('#pz').disabled = !P.run; slide($('#hs')); slide($('#ms')); }
 function say(t, bad) { const e = $('.say'); if (!e) return; e.textContent = t; e.className = 'say on' + (bad ? ' bad' : ''); clearTimeout(P.sayT); P.sayT = setTimeout(() => e.className = 'say', bad ? 2600 : 1300); }
+
+/* ---------- Pause ---------- */
+const LOWEST = 36; // the far-left key of a 61-key piano doubles as a pause button
+function pause(why) {
+  const r = P && P.run; if (!r || r.paused || r.end) return; const now = performance.now();
+  r.paused = now; r.auto.forEach(a => { if (a.on) { a.on = false; a.done = true; soundOff(a.n.midi); } }); hush(); $('.say').className = 'say';
+  const b = P.b, bar = clamp(Math.floor(Math.max(r.t, r.t0) / b.barLen + 1e-6), 0, b.bars - 1), pct = clamp((r.t - r.t0) / (r.t1 - r.t0), 0, 1), low = !b.notes.some(n => n.midi === LOWEST), tempo = r.g && r.g.mode === 'tempo';
+  $('#ov').innerHTML = `<div class="start"><div class="pz"><div class="pzi">${I.pause}</div><h2 style="font-size:34px">Paused</h2><p class="mute">${why ? esc(why) + ' ' : ''}Bar ${bar + 1} of ${b.bars}.${tempo ? ' You get a count-in before the music continues.' : ''}${low ? ' The lowest key on your piano continues too.' : ''}</p>
+    <div class="bar" style="margin:0"><i style="width:${pct * 100}%"></i></div>
+    <button class="btn big" id="go">${I.play}Continue</button><div class="acts"><button class="btn line" id="pa">Start again</button>${r.demo ? '' : '<button class="btn line" id="ps">Start again, slower</button>'}<button class="btn line" id="pl">Other steps</button><button class="btn line" id="px">Leave</button></div></div></div>`;
+  $('#go').onclick = resume; $('#pa').onclick = () => begin(r.demo); if ($('#ps')) $('#ps').onclick = () => { P.speed = clamp(Math.round((P.speed - .1) * 20) / 20, .3, 1.5); begin(); }; $('#pl').onclick = intro; $('#px').onclick = leave;
+}
+function resume() {
+  const r = P && P.run; if (!r || !r.paused) return; const now = performance.now(); r.paused = 0; r.last = now; r.idle = 0; $('#ov').innerHTML = ''; audio();
+  if (r.g && r.g.mode === 'wait') return;
+  // In time: go back a full bar's worth of beats and count in, without grading anything twice.
+  const back = r.demo ? 0 : r.lead; r.gate = r.demo ? null : Math.max(r.t, r.gate || r.t0, r.t0); const from = r.demo ? r.t : r.gate;
+  r.start = now + 150 - (from - back) * r.beatMs; r.t = from - back; r.clickAt = Math.ceil((from - back) / r.beatLen - 1e-6);
+}
+const togglePause = () => P && P.run && (P.run.paused ? resume() : pause());
+addEventListener('keydown', e => { if (e.code === 'Space' && P && P.run) { e.preventDefault(); togglePause(); } });
 
 function intro() {
   stopRun(); const bs = best(P.p.id); chrome();
@@ -147,27 +169,30 @@ function begin(demo) {
   const beatMs = 60000 / (p.bpm * P.speed), auto = inR.filter(n => demo ? P.hands.includes(n.hand) : S.set.other && !P.hands.includes(n.hand)).map(n => ({ n }));
   const g = demo ? null : new Grader({ mode: P.mode, notes: mine, beatMs, offset: S.set.offset, barLen: b.barLen });
   const lead = demo ? 1 : P.mode === 'tempo' ? Math.max(b.barLen, 2) : 0, beatLen = p.ts[1] === 8 ? .5 : 1;
-  P.run = { demo, g, auto, t0, t1, beatMs, beatLen, lead, start: performance.now() + 150 + (t0 === 0 ? 0 : 0) + lead * beatMs - t0 * beatMs, t: t0 - lead, last: performance.now(), clickAt: Math.round((t0 - lead) / beatLen), began: performance.now() };
+  P.run = { demo, g, auto, t0, t1, beatMs, beatLen, lead, start: performance.now() + 150 + (t0 === 0 ? 0 : 0) + lead * beatMs - t0 * beatMs, t: t0 - lead, last: performance.now(), clickAt: Math.round((t0 - lead) / beatLen), began: performance.now(), combo: 0, top: 0, idle: 0, gate: null };
   P.flash = {}; if (P.sheet) b.notes.forEach(n => P.sheet.tint(n, P.hands.includes(n.hand) ? '#1e1215' : '#b9aaae')); chrome();
 }
 function onKey(on, m, vel, t) {
-  const r = P && P.run; if (!on || !r || !r.g) return; const g = r.g; let x;
-  if (g.mode === 'wait') x = g.pressWait(m, vel); else { const ms = t - r.start; if (ms < r.t0 * r.beatMs - g.win) return; x = g.pressTempo(m, ms, vel); }
+  const r = P && P.run; if (!on || !r) return; if (m === LOWEST && !P.b.notes.some(n => n.midi === LOWEST)) return togglePause(); if (!r.g || r.paused) return; const g = r.g; let x; r.idle = 0;
+  if (g.mode === 'wait') x = g.pressWait(m, vel); else { const ms = t - r.start; if (ms < (r.gate == null ? r.t0 : r.gate) * r.beatMs - g.win) return; x = g.pressTempo(m, ms, vel); }
   if (!x || x.again) return;
   const st = S.notes[x.ok ? m : x.want ? x.want.midi : m] || (S.notes[x.ok ? m : x.want ? x.want.midi : m] = [0, 0]);
-  if (x.ok) { st[0]++; S.hands[x.n.hand][0]++; P.flash[m] = { c: '#5ee0a0', till: t + 350 }; if (P.sheet) P.sheet.tint(x.n, '#1f8a5b'); if (g.mode === 'tempo' && Math.abs(x.dt) > 130) say(x.dt < 0 ? 'A little early' : 'A little late'); else if (g.mode === 'wait' && P.slip) { say('Yes, that is it'); P.slip = false; } }
-  else { st[1]++; P.flash[m] = { c: '#e5263c', till: t + 700 }; if (x.want) { S.hands[x.want.hand][1]++; if (P.sheet) P.sheet.tint(x.want, '#e5263c'); P.slip = true; say(`That was ${nameOf(m, P.p.key)}. You need ${nameOf(x.want.midi, P.p.key)}, ${rel(m, x.want.midi)}.`, true); } }
+  const k = P.K && P.K.x[m], kx = k ? k.x + k.w / 2 : 0;
+  if (x.ok) { r.combo++; r.popAt = t; r.top = Math.max(r.top, r.combo); const mile = [10, 25, 50, 100, 200].includes(r.combo); if (k) { FX.hit(kx, P.ky, HC[x.n.hand], mile); if (g.mode === 'tempo') { const d = Math.abs(x.dt); FX.word(kx, P.ky, d <= 75 ? 'Perfect' : d <= 130 ? 'Good' : x.dt < 0 ? 'Early' : 'Late', d <= 75 ? '#5ee0a0' : d <= 130 ? '#fff' : '#ffb52e'); } }
+    st[0]++; S.hands[x.n.hand][0]++; P.flash[m] = { c: '#5ee0a0', till: t + 350 }; if (P.sheet) P.sheet.tint(x.n, '#1f8a5b'); if (g.mode === 'tempo' && !motion() && Math.abs(x.dt) > 130) say(x.dt < 0 ? 'A little early' : 'A little late'); else if (g.mode === 'wait' && P.slip) { say('Yes, that is it'); P.slip = false; } }
+  else { r.combo = 0; FX.wrong(); st[1]++; P.flash[m] = { c: '#e5263c', till: t + 700, shake: t }; if (x.want) { S.hands[x.want.hand][1]++; if (P.sheet) P.sheet.tint(x.want, '#e5263c'); P.slip = true; say(`That was ${nameOf(m, P.p.key)}. You need ${nameOf(x.want.midi, P.p.key)}, ${rel(m, x.want.midi)}.`, true); } }
 }
 function frame() {
   if (!P || !P.alive) return; const now = performance.now(), r = P.run;
-  if (r) {
+  if (r && !r.paused) {
     if (r.g && r.g.mode === 'wait') {
       const tgt = r.g.group ? r.g.group.t : r.t1; r.t = Math.min(tgt, r.t + (now - r.last) / r.beatMs * (tgt - r.t > 1.2 ? 2.2 : 1)); if (r.g.group && tgt < r.t) r.t = tgt;
       if (r.g.done && (r.end = r.end || now) && now - r.end > 700) { finish(); return requestAnimationFrame(frame); }
     } else {
       r.t = (now - r.start) / r.beatMs;
-      if (r.g && r.g.sweep(now - r.start).length) { const miss = r.g.notes.filter(n => r.g.state.get(n.id) === 'miss' && !n.seen); miss.forEach(n => { if (P.sheet) P.sheet.tint(n, '#e5263c'); const s = S.notes[n.midi] || (S.notes[n.midi] = [0, 0]); s[1]++; S.hands[n.hand][1]++; n.seen = 1; }); }
-      const ahead = r.clickAt * r.beatLen * r.beatMs + r.start - now; if (ahead < 90) { const pre = r.clickAt * r.beatLen < r.t0; if ((S.set.click || pre) && !r.demo && r.clickAt * r.beatLen < r.t1 && ahead > -200 && ac) { const per = Math.round(P.b.barLen / r.beatLen); click(((r.clickAt % per) + per) % per === 0, ac.currentTime + Math.max(0, ahead) / 1000); } r.clickAt++; }
+      if (r.g && r.g.sweep(now - r.start).length) { const miss = r.g.notes.filter(n => r.g.state.get(n.id) === 'miss' && !n.seen); r.combo = 0; r.idle += new Set(miss.map(n => n.t)).size; miss.forEach(n => { if (P.sheet) P.sheet.tint(n, '#e5263c'); const s = S.notes[n.midi] || (S.notes[n.midi] = [0, 0]); s[1]++; S.hands[n.hand][1]++; n.seen = 1; }); }
+      if (S.set.autopause && r.idle >= 5 && r.g.notes.length > 5) { r.idle = 0; pause('You stopped playing, so I stopped too.'); return requestAnimationFrame(frame); }
+      const ahead = r.clickAt * r.beatLen * r.beatMs + r.start - now; if (ahead < 90) { const pre = r.clickAt * r.beatLen < (r.gate == null ? r.t0 : r.gate) - 1e-6; if ((S.set.click || pre) && !r.demo && r.clickAt * r.beatLen < r.t1 && ahead > -200 && ac) { const per = Math.round(P.b.barLen / r.beatLen); click(((r.clickAt % per) + per) % per === 0, ac.currentTime + Math.max(0, ahead) / 1000); } r.clickAt++; }
       if (r.t > r.t1 + .4) { if (r.demo) { r.auto.forEach(a => a.on && soundOff(a.n.midi)); intro(); } else finish(); return requestAnimationFrame(frame); }
     }
     for (const a of r.auto) { if (!a.done && !a.on && r.t >= a.n.t - 1e-4) { a.on = true; a.at = now; soundOn(a.n.midi, r.demo ? 76 : 52); } if (a.on && !a.done && (r.g && r.g.mode === 'wait' ? now - a.at > a.n.dur * r.beatMs : r.t >= a.n.t + a.n.dur - .04)) { a.done = true; a.on = false; soundOff(a.n.midi); } }
@@ -197,8 +222,13 @@ function paint(now) {
     c.globalAlpha = 1;
   }
   c.restore();
-  drawKeys(c, K, y0, kh, { label: m => S.set.letters && (K.ww > 30 || m % 12 === 0) ? nameOf(m, p.key) : '', color: m => { const f = P.flash[m]; if (f && f.till > now) return { c: f.c, down: held.has(m) }; if (now2[m]) return { c: now2[m], down: held.has(m) || (r && r.demo) }; return held.has(m) ? { c: '#e9dfe2', down: 1 } : null; } });
-  if (r && !r.demo && r.g && r.g.mode === 'tempo' && t < r.t0) { c.fillStyle = '#fff'; c.font = `800 ${clamp(y0 * .5, 60, 150)}px Gabarito`; c.textAlign = 'center'; const per = Math.round(r.lead / r.beatLen); c.fillText(clamp(Math.floor((t - r.t0 + r.lead) / r.beatLen) + 1, 1, per), w / 2, y0 * .62); }
+  for (const [m, at] of held) { const k = K.x[m], f = P.flash[m]; if (k && r && !(f && f.shake)) FX.beam(c, k.x, k.w, y0, now2[m] && now2[m] !== '#8d7b80' ? now2[m] : '#5ee0a0', now - at); }
+  drawKeys(c, K, y0, kh, { label: m => S.set.letters && (K.ww > 30 || m % 12 === 0) ? nameOf(m, p.key) : '', color: m => { const f = P.flash[m]; if (f && f.till > now) return { c: f.c, down: held.has(m), dx: f.shake && motion() && now - f.shake < 320 ? Math.sin((now - f.shake) / 22) * 5 * (1 - (now - f.shake) / 320) : 0 }; if (now2[m]) return { c: now2[m], down: held.has(m) || (r && r.demo) }; return held.has(m) ? { c: '#e9dfe2', down: 1 } : null; } });
+  FX.paint(c, now, w, y0);
+  if (r && r.combo >= 5) { const a = now - r.popAt, z = motion() && a < 220 ? 1 + .35 * (1 - a / 220) : 1; c.save(); c.translate(w - 24, 52); c.scale(z, z); c.textAlign = 'right'; c.fillStyle = r.combo >= 25 ? '#ffb52e' : '#fff'; c.font = '800 46px Gabarito'; c.fillText(r.combo, 0, 0); c.restore(); c.fillStyle = '#cbb9be'; c.textAlign = 'right'; c.font = '600 15px Figtree'; c.fillText('in a row', w - 24, 74); }
+  const gate = r ? (r.gate == null ? r.t0 : r.gate) : 0;
+  if (r && !r.paused && r.g && r.g.mode === 'tempo' && t < gate - 1e-6) { const per = Math.round(r.lead / r.beatLen), q = (t - gate + r.lead) / r.beatLen, f = clamp(q - Math.floor(q), 0, 1), z = motion() ? 1.35 - .35 * Math.min(1, f * 5) : 1; c.save(); c.translate(w / 2, y0 * .5); c.scale(z, z); c.globalAlpha = motion() ? 1 - f * .6 : 1; c.fillStyle = '#fff'; c.font = `800 ${clamp(y0 * .5, 60, 150)}px Gabarito`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(clamp(Math.floor(q) + 1, 1, per), 0, 0); c.restore(); }
+  $('.prog').style.transform = `scaleX(${r ? clamp((t - r.t0) / (r.t1 - r.t0), 0, 1) : 0})`;
   if (P.sheet) { const box = $('.sheet'), s = Math.min(1.15, box.clientHeight / P.sheet.h); $('.sheet .in').style.transform = `translate(${box.clientWidth * .22 - P.sheet.at(r ? r.t : 0) * s}px,${(box.clientHeight - P.sheet.h * s) / 2}px) scale(${s})`; }
 }
 
@@ -219,16 +249,17 @@ function finish() {
   b.notes.forEach(n => delete n.seen);
   const counts = !loop && hands === s.h && mode === s.m && speed >= s.s - .001, old = best(p.id)[si], wasDone = pieceDone(p);
   if (counts) { (S.steps[p.id] = S.steps[p.id] || [])[si] = Math.max(old || 0, R.score); }
-  S.runs.push({ p: p.id, at: Date.now(), sc: R.score, h: hands, m: mode, sp: speed, lp: loop ? 1 : 0, lean: R.lean }); if (S.runs.length > 600) S.runs.splice(0, S.runs.length - 600);
+  const top = run.top; S.runs.push({ p: p.id, at: Date.now(), sc: R.score, h: hands, m: mode, sp: speed, lp: loop ? 1 : 0, lean: R.lean }); if (S.runs.length > 600) S.runs.splice(0, S.runs.length - 600);
   const isDone = pieceDone(p); if (isDone && !loop && hands.length === b.hands.length) { const v = S.review[p.id]; if (!wasDone || !v) S.review[p.id] = { iv: 1, due: dayAdd(1) }; else if (v.due <= dayKey()) { const iv = R.score >= PASS ? Math.min(60, v.iv * 2 + 1) : 1; S.review[p.id] = { iv, due: dayAdd(iv) }; } }
   if (lesson && isDone) S.lessons[lesson] = S.lessons[lesson] || dayKey();
   markPlan(p.id); saveNow(); closePlayer();
   const again = o => openPlayer(p.id, Object.assign({ step: si, from, lesson, go: true }, o)), ns = nextStep(p), up = counts && R.score >= PASS && ns !== si, over = isDone && counts && R.score >= PASS;
   $('#app').className = 'full';
-  $('#app').innerHTML = `<main><div class="res"><aside><span class="num">${R.score}%</span><span class="stars">${'★'.repeat(starsOf(R.score))}<span>${'★'.repeat(3 - starsOf(R.score))}</span></span><p>${mode === 'wait' ? `${R.total} notes, ${R.wrong} wrong key${R.wrong === 1 ? '' : 's'}` : `${R.total - R.missed} of ${R.total} notes in time, ${R.wrong} wrong key${R.wrong === 1 ? '' : 's'}`}</p>${old != null && counts ? `<p>${R.score > old ? `Your best so far. It was ${old}%.` : `Your best is ${Math.max(old, R.score)}%.`}</p>` : ''}</aside>
+  $('#app').innerHTML = `<main><div class="res"><aside><span class="num">${R.score}%</span>${bigStars(starsOf(R.score))}<p>${mode === 'wait' ? `${R.total} notes, ${R.wrong} wrong key${R.wrong === 1 ? '' : 's'}` : `${R.total - R.missed} of ${R.total} notes in time, ${R.wrong} wrong key${R.wrong === 1 ? '' : 's'}`}</p>${top >= 10 ? `<p>Longest run: ${top} in a row</p>` : ''}${old != null && counts ? `<p>${R.score > old ? `Your best so far. It was ${old}%.` : `Your best is ${Math.max(old, R.score)}%.`}</p>` : ''}</aside>
     <section><div><h1>${over ? 'Piece learned' : up ? 'Step complete' : R.score >= PASS ? 'Well played' : R.score >= 60 ? 'Getting there' : 'Slow it down'}</h1><p class="mute">${esc(p.title)}, ${loop ? `bars ${loop[0] + 1} to ${loop[1] + 1}` : hands === s.h && mode === s.m ? s.t.toLowerCase() : `${{ R: 'right hand', L: 'left hand', RL: 'both hands' }[hands]}, ${mode === 'wait' ? 'at your own pace' : 'in time'}`} at ${Math.round(speed * 100)}%</p></div>
     <div class="fix">${fx.map((f, i) => `<div><p><b>${esc(f.t)}</b>${esc(f.d)}</p>${f.loop || f.hand ? `<button class="btn line" data-f="${i}">${f.loop ? 'Fix it' : 'Practise it'}</button>` : ''}</div>`).join('')}</div>
     <div class="acts">${over ? `<button class="btn big" id="nx">${lesson ? 'Continue' : 'Done'}</button>` : up ? `<button class="btn big" id="nx">Next: ${esc(L[ns].t.toLowerCase())}</button>` : loop ? `<button class="btn big" id="nx">Back to the whole piece</button>` : ''}<button class="btn big ${over || up || loop ? 'line' : ''}" id="ag">Play again</button><button class="btn big line" id="ex">Finish</button></div></section></div></main>`;
+  celebrate(starsOf(R.score), up || over);
   $$('[data-f]').forEach(x => x.onclick = () => { const f = fx[x.dataset.f]; again(f.loop ? { loop: f.loop, speed: clamp(speed - .15, .4, 1), hands, mode } : { hands: f.hand, mode: 'wait', speed, loop }); });
   $('#ag').onclick = () => again({ loop, speed, hands, mode }); $('#ex').onclick = () => go(from === 'lesson' ? 'path' : from);
   if ($('#nx')) $('#nx').onclick = () => over ? (lesson ? go('today') : go(from)) : up ? openPlayer(p.id, { step: ns, from, lesson, go: true }) : openPlayer(p.id, { step: si, from, lesson });

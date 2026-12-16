@@ -10,7 +10,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prot
 
 /* ---------- Progress ---------- */
 const FRESH = { v: 1, days: {}, steps: {}, runs: [], notes: {}, hands: { R: [0, 0], L: [0, 0] }, read: {}, lessons: {}, review: {}, drills: {}, plan: {}, songs: [],
-  set: { goal: 15, names: 'abc', sound: 'auto', click: true, fingers: true, letters: true, sheet: true, other: true, offset: 0 } };
+  set: { goal: 15, names: 'abc', sound: 'auto', click: true, fingers: true, letters: true, sheet: true, other: true, offset: 0, motion: true, chime: true, autopause: true } };
 let S = JSON.parse(JSON.stringify(FRESH));
 function adopt(o) { if (!o || o.v !== 1) return false; S = Object.assign(JSON.parse(JSON.stringify(FRESH)), o); S.set = Object.assign({}, FRESH.set, o.set); for (const p of S.songs) PIECES[p.id] = Object.assign({}, p); return true; }
 try { adopt(JSON.parse((N ? N.load() : localStorage.getItem('piano')) || 'null')); } catch (e) { console.warn('progress not read', e); }
@@ -19,7 +19,7 @@ function saveNow() { clearTimeout(saveT); saveT = 0; const j = JSON.stringify(S)
 const save = () => { if (!saveT) saveT = setTimeout(saveNow, 800); };
 const today = () => S.days[dayKey()] || (S.days[dayKey()] = { ms: 0, n: 0 });
 let lastPlay = 0;
-function countPractice(t) { const d = today(); if (lastPlay && t > lastPlay) { const gap = t - lastPlay; if (gap < 20000) d.ms += gap; } lastPlay = t; d.n++; save(); }
+function countPractice(t) { const d = today(); if (lastPlay && t > lastPlay) { const gap = t - lastPlay; if (gap < 20000) { const g = S.set.goal * 60000, was = d.ms; d.ms += gap; if (was < g && d.ms >= g) { toast(`Daily goal reached: ${S.set.goal} minutes.`); confetti(70); } } } lastPlay = t; d.n++; save(); }
 const mins = k => Math.round(((S.days[k] || {}).ms || 0) / 60000);
 function streak() { let n = 0, i = mins(dayKey()) >= 1 ? 0 : -1; while (mins(dayAdd(i)) >= 1) { n++; i--; } return n; }
 
@@ -77,13 +77,13 @@ function drawKeys(c, K, y, h, o = {}) {
   const col = o.color || (() => null), lab = o.label || (() => ''), W = K.whites.length * K.ww;
   c.fillStyle = '#1e1215'; c.fillRect(0, y, W, h); c.fillStyle = '#b01636'; c.fillRect(0, y - 5, W, 6);
   for (const m of K.whites) {
-    const k = K.x[m], f = col(m), dn = f && f.down ? 3 : 0;
+    const f = col(m), k = f && f.dx ? { x: K.x[m].x + f.dx, w: K.x[m].w } : K.x[m], dn = f && f.down ? 3 : 0;
     c.fillStyle = f ? f.c : '#fff'; c.beginPath(); c.roundRect(k.x + .75, y, k.w - 1.5, h - 5 + dn, [0, 0, 6, 6]); c.fill();
     if (!dn) { c.fillStyle = '#0000001f'; c.beginPath(); c.roundRect(k.x + .75, y + h - 11, k.w - 1.5, 6, [0, 0, 6, 6]); c.fill(); }
     const t = lab(m); if (t) { c.fillStyle = f ? '#1e1215' : '#8d7b80'; c.font = `700 ${clamp(k.w * .36, 11, 22)}px Gabarito`; c.textAlign = 'center'; c.fillText(t, k.x + k.w / 2, y + h - 20 + dn); }
   }
   for (let m = K.lo; m <= K.hi; m++) if (isBlack(m)) {
-    const k = K.x[m], f = col(m), bh = h * .62 + (f && f.down ? 3 : 0);
+    const f = col(m), k = f && f.dx ? { x: K.x[m].x + f.dx, w: K.x[m].w } : K.x[m], bh = h * .62 + (f && f.down ? 3 : 0);
     c.fillStyle = '#1e1215'; c.beginPath(); c.roundRect(k.x, y, k.w, bh, [0, 0, 5, 5]); c.fill();
     c.fillStyle = f ? f.c : '#4a3a3f'; c.beginPath(); c.roundRect(k.x + k.w * .14, y, k.w * .72, bh - k.w * .22, [0, 0, 4, 4]); c.fill();
   }
@@ -96,10 +96,11 @@ function touchKeys(cv, geo) {
   cv.onpointerdown = e => { const r = cv.getBoundingClientRect(), g = geo(); if (!g) return; const y = e.clientY - r.top - g.y; if (y < 0) return; const m = keyAt(g.K, e.clientX - r.left, y, g.h); if (m == null) return; on[e.pointerId] = m; soundOn(m); keyIn(true, m, 80, performance.now(), 'touch'); };
   cv.onpointerup = cv.onpointercancel = cv.onpointerleave = up;
 }
+const mixWhite = (h, a) => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * a + 255 * (1 - a)).toString(16).padStart(2, '0')).join('');
 /* A keyboard that lights up live. */
-function liveKeys(cv, lo, hi, mark) {
-  let K, run = true, g;
-  const draw = () => { if (!run || !cv.isConnected) return; g = fit(cv); const L = g.w < 600 && hi - lo > 40 ? 48 : lo, H = g.w < 600 && hi - lo > 40 ? 84 : hi; K = keyMap(L, H, g.w); const m = mark ? mark() : {}; drawKeys(g.c, K, 5, g.h - 5, { color: k => held.has(k) ? { c: m[k] ? '#5ee0a0' : '#ffb52e', down: 1 } : m[k] ? { c: m[k] } : null, label: k => m[k] || (S.set.letters && k % 12 === 0) ? nameOf(k) : '' }); requestAnimationFrame(draw); };
+function liveKeys(cv, lo, hi, mark, wave) {
+  let K, run = true, g; const born = performance.now(), pulse = () => .72 + .28 * Math.sin((performance.now() - born) / 260);
+  const draw = () => { if (!run || !cv.isConnected) return; g = fit(cv); const L = g.w < 600 && hi - lo > 40 ? 48 : lo, H = g.w < 600 && hi - lo > 40 ? 84 : hi; K = keyMap(L, H, g.w); const m = mark ? mark() : {}, age = performance.now() - born, wv = k => { if (!wave || !motion() || age > 1500) return null; const d = age / 1000 * 1.25 - (k - lo) / (hi - lo); return d > 0 && d < .16 ? { c: d < .08 ? '#ffb52e' : '#ffd98f', down: 1 } : null; }; drawKeys(g.c, K, 5, g.h - 5, { color: k => held.has(k) ? { c: m[k] ? '#5ee0a0' : '#ffb52e', down: 1 } : m[k] ? { c: motion() ? mixWhite(m[k], pulse()) : m[k] } : wv(k), label: k => m[k] || (S.set.letters && k % 12 === 0) ? nameOf(k) : '' }); requestAnimationFrame(draw); };
   touchKeys(cv, () => K && { K, y: 5, h: g.h - 5 }); draw(); return () => run = false;
 }
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3200); }
